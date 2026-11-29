@@ -23,7 +23,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libclang-dev pkg-config libasound2-dev libpipewire-0.3-dev libspa-0.2-dev libinput-dev libudev-dev libgbm-dev libxkbcommon-dev libfontconfig-dev
+          sudo apt-get install -y --no-install-recommends libclang-dev pkg-config libasound2-dev libinput-dev libudev-dev libgbm-dev libxkbcommon-dev libfontconfig-dev
 
       - name: Build nowa-dash
         working-directory: dash
