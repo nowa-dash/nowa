@@ -54,5 +54,6 @@ chown -R alarm:alarm /home/alarm
 # Generate en_US.UTF-8 locale
 locale-gen
 
-# mkdir -p /storage/music
-# chmod -R 777 /storage
+mkdir -p /storage/music
+chown -R alarm:alarm /storage
+chmod -R 777 /storage
