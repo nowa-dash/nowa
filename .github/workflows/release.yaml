@@ -21,7 +21,7 @@ jobs:
         run: echo "tag=v$(grep -m1 '^version' dash/Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
 
   build-dash-arm:
-    name: Build and release nowa-dash
+    name: Build nowa-dash aarch64
     needs: get-version
     runs-on: ubuntu-24.04-arm
 
@@ -48,7 +48,7 @@ jobs:
           retention-days: 1
 
   build-dash-amd:
-    name: Build and release nowa-dash
+    name: Build nowa-dash amd64
     needs: get-version
     runs-on: ubuntu-24.04
 
@@ -75,7 +75,7 @@ jobs:
           retention-days: 1
 
   build-pi-image:
-    name: Build and release image
+    name: Build bootable image
     needs: ["build-dash-arm", "get-version"]
     runs-on: ubuntu-24.04-arm
     env:
