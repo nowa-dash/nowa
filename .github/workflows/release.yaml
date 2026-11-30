@@ -32,10 +32,10 @@ jobs:
         run: |
           # Latest stable Rust instead of Alpine's, linked dynamically against Alpine's libraries
           docker run --rm -v "$PWD:/w" -w /w/dash -e RUSTFLAGS="-C target-feature=-crt-static" alpine:latest sh -euc '
-            apk add build-base rustup clang-dev pkgconf linux-headers alsa-lib-dev libinput-dev eudev-dev mesa-dev libxkbcommon-dev fontconfig-dev
+            apk add build-base rustup clang-dev pkgconf linux-headers alsa-lib-dev libinput-dev eudev-dev mesa-dev libxkbcommon-dev fontconfig-dev mimalloc2
             rustup-init -y --profile minimal
             . ~/.cargo/env
-            cargo build --release --locked
+            LD_PRELOAD=/usr/lib/libmimalloc.so.2 cargo build --release --locked
             cp target/release/nowa-dash ../nowa-dash-aarch64-musl'
 
       - name: Upload binary artifact
