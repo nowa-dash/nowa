@@ -1,0 +1,24 @@
+#!/bin/bash
+# Turns the InnoMaker HiFi DAC HAT (PCM5122) on or off in config.txt. Takes effect after a reboot.
+# "on" loads its overlay and turns off the Pi's built-in audio, so PipeWire picks the DAC.
+# Usage: dac on|off|status   (on/off need root; the app runs it via sudo, see /etc/sudoers.d/nowa)
+set -euo pipefail
+
+CONFIG=${CONFIG:-/boot/config.txt} # sudo resets the environment, so this override only works for testing
+MARK="# nowa-dac: InnoMaker HiFi DAC HAT"
+
+case "${1:-}" in
+on)
+	grep -qxF "$MARK" "$CONFIG" || printf '%s\n[all]\ndtoverlay=allo-boss-dac-pcm512x-audio\ndtparam=audio=off\n' "$MARK" >>"$CONFIG"
+	;;
+off)
+	sed -i "/^$MARK\$/,+3d" "$CONFIG"
+	;;
+status)
+	grep -qxF "$MARK" "$CONFIG" && echo on || echo off
+	;;
+*)
+	echo "usage: dac on|off|status" >&2
+	exit 2
+	;;
+esac

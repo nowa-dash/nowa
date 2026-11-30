@@ -1,0 +1,1 @@
+alarm ALL=(root) NOPASSWD: /usr/local/libexec/nowa/*

@@ -57,6 +57,31 @@ export component ToggleSwitch inherits Rectangle {
     touch := TouchArea { }
 }
 
+/// A labelled on/off row for the settings page.
+export component SettingToggle inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> dark-mode: true;
+    callback clicked;
+
+    alignment: start;
+    spacing: 16px;
+
+    Text {
+        text: root.label;
+        font-size: 16px;
+        color: root.dark-mode ? #b0b0b0 : #555555;
+        vertical-alignment: center;
+    }
+
+    ToggleSwitch {
+        checked: root.checked;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 export component HorizontalDivider inherits Rectangle {
     height: 1px;
     background: #80808050;
