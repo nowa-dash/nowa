@@ -1,0 +1,3 @@
+# The dash opens phones over USB for Android Auto, as user driver (group plugdev).
+# android-udev-rules only covers phones with adb on, not the Android Auto (accessory) mode.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", MODE="0660", GROUP="plugdev"

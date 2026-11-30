@@ -1,0 +1,5 @@
+# Starts driver's user services (~/.config/rc/runlevels/default): dbus, PipeWire, WirePlumber.
+# They need a runtime dir, which logind or pam_rundir would make at login on other systems.
+export XDG_RUNTIME_DIR="/run/user/1000"
+checkpath -d -m 0755 /run/user
+checkpath -d -m 0700 -o driver:driver "$XDG_RUNTIME_DIR"

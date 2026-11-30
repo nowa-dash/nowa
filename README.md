@@ -15,4 +15,4 @@
 
 Root password is `root`
 
-User is called `alarm` and password is `alarm`
+User is called `driver` and password is `driver`

@@ -1,0 +1,12 @@
+# /etc/inittab, see busybox init
+
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+
+# The dash itself is the "nowa" service (/etc/init.d/nowa), it draws over tty1
+tty1::respawn:/sbin/getty 38400 tty1
+tty2::respawn:/sbin/getty 38400 tty2
+
+::ctrlaltdel:/sbin/reboot
+::shutdown:/sbin/openrc shutdown

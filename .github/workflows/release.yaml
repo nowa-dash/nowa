@@ -20,6 +20,31 @@ jobs:
         id: version
         run: echo "tag=v$(grep -m1 '^version' dash/Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
 
+  build-dash-arm-musl:
+    name: Build nowa-dash aarch64-musl
+    needs: get-version
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - uses: actions/checkout@main
+
+      - name: Build nowa-dash in Alpine
+        run: |
+          # Latest stable Rust instead of Alpine's, linked dynamically against Alpine's libraries
+          docker run --rm -v "$PWD:/w" -w /w/dash -e RUSTFLAGS="-C target-feature=-crt-static" alpine:latest sh -euc '
+            apk add build-base rustup clang-dev pkgconf linux-headers alsa-lib-dev libinput-dev eudev-dev mesa-dev libxkbcommon-dev fontconfig-dev
+            rustup-init -y --profile minimal
+            . ~/.cargo/env
+            cargo build --release --locked
+            cp target/release/nowa-dash ../nowa-dash-aarch64-musl'
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@main
+        with:
+          name: nowa-dash-aarch64-musl
+          path: nowa-dash-aarch64-musl
+          retention-days: 1
+
   build-dash-arm:
     name: Build nowa-dash aarch64
     needs: get-version
@@ -76,24 +101,24 @@ jobs:
 
   build-pi-image:
     name: Build bootable image
-    needs: ["build-dash-arm", "get-version"]
+    needs: ["build-dash-arm-musl", "get-version"]
     runs-on: ubuntu-24.04-arm
     env:
-      IMG_NAME: nowa-${{ needs.get-version.outputs.tag }}-arm64.img
+      IMG_NAME: nowa-${{ needs.get-version.outputs.tag }}-aarch64.img
 
     steps:
       - uses: actions/checkout@main
 
-      - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y parted dosfstools e2fsprogs
-
       - name: Download binary
         uses: actions/download-artifact@main
         with:
-          name: nowa-dash-aarch64
+          name: nowa-dash-aarch64-musl
 
-      - name: Build image
-        run: sudo ./build/build-image.sh "$IMG_NAME" nowa-dash-aarch64
+      - name: Build image in Alpine
+        run: |
+          docker run --rm --privileged -v "$PWD:/w" -w /w -e IMG_NAME alpine:latest sh -euc '
+            apk add bash coreutils e2fsprogs dosfstools mtools sfdisk
+            ./build/build-image.sh "$IMG_NAME" nowa-dash-aarch64-musl'
 
       - name: Compress image
         run: sudo xz -T0 -9 "$IMG_NAME"
@@ -107,7 +132,7 @@ jobs:
 
   create-release:
     name: Create the release and upload all files
-    needs: ["get-version", "build-dash-arm", "build-dash-amd", "build-pi-image"]
+    needs: ["get-version", "build-dash-arm", "build-dash-arm-musl", "build-dash-amd", "build-pi-image"]
     runs-on: ubuntu-24.04
 
     steps:
@@ -123,6 +148,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            nowa-dash-aarch64
             nowa-dash-amd64
-            nowa-${{ needs.get-version.outputs.tag }}-arm64.img.xz
+            nowa-dash-aarch64
+            nowa-dash-aarch64-musl
+            nowa-${{ needs.get-version.outputs.tag }}-aarch64.img.xz

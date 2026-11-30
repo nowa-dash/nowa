@@ -1,0 +1,10 @@
+#!/sbin/openrc-run
+# Lets a Bluetooth phone's media controls drive MPRIS players, and the other way around
+
+description="Bluetooth MPRIS proxy"
+supervisor=supervise-daemon
+command=/usr/bin/mpris-proxy
+
+depend() {
+	need dbus
+}

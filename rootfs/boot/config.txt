@@ -1,0 +1,12 @@
+# https://www.raspberrypi.com/documentation/computers/config_txt.html
+# Alpine's bootloader package keeps the kernel, initramfs and arm_64bit lines up to date.
+kernel=vmlinuz-rpi
+initramfs initramfs-rpi
+arm_64bit=1
+
+# KMS graphics driver, the dash draws straight to the screen
+dtoverlay=vc4-kms-v3d
+disable_overscan=1
+disable_splash=1
+
+[all]

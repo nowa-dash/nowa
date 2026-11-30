@@ -3,6 +3,11 @@ use std::error::Error;
 
 slint::include_modules!();
 
+// musl's allocator is slow, and the video path allocates every frame
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod aa;
 mod music;
 mod settings;

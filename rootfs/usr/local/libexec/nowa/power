@@ -1,0 +1,13 @@
+#!/bin/bash
+# Powers the Pi off or reboots it. The app runs it via sudo, see /etc/sudoers.d/90-nowa.
+# Usage: power off|reboot
+set -euo pipefail
+
+case "${1:-}" in
+off) poweroff ;;
+reboot) reboot ;;
+*)
+	echo "usage: power off|reboot" >&2
+	exit 2
+	;;
+esac

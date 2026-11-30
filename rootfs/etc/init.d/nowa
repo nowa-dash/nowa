@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# The dash, on the screen as user "driver". supervise-daemon restarts it if it exits.
+
+description="nowa dash"
+supervisor=supervise-daemon
+command=/usr/local/bin/nowa-dash
+command_user="driver:driver"
+respawn_delay=1
+respawn_max=0
+output_logger="logger -t nowa -p daemon.info"
+error_logger="logger -t nowa -p daemon.err"
+
+depend() {
+	need user.driver # PipeWire and the rest of driver's session
+}
+
+start_pre() {
+	. /storage/settings.conf
+	if [ "$ENABLE_DASH" != "true" ]; then
+		eerror "nowa is turned off in /storage/settings.conf"
+		return 1
+	fi
+	export SLINT_BACKEND SLINT_SCALE_FACTOR XDG_RUNTIME_DIR="/run/user/1000"
+}
