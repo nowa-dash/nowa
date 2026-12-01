@@ -13,7 +13,9 @@ pub fn start(ui: &AppWindow) {
         helper("power", "reboot");
     });
 
-    ui.set_dac_enabled(helper("dac", "status").is_some_and(|out| out.starts_with("on")));
+    let is_pi = std::path::Path::new("/proc/device-tree/model").exists();
+    ui.set_is_pi(is_pi);
+    ui.set_dac_enabled(is_pi && helper("dac", "status").is_some_and(|out| out.starts_with("on")));
     let ui_handle = ui.as_weak();
     ui.on_toggle_dac(move || {
         let ui = ui_handle.unwrap();

@@ -11,6 +11,7 @@ export component SettingsPage inherits VerticalLayout {
     callback shutdown();
     callback reboot();
     callback toggle-dark-mode();
+    in property <bool> is-pi;
     in property <bool> dac-enabled;
     in property <bool> reboot-needed;
     callback toggle-dac();
@@ -42,7 +43,7 @@ export component SettingsPage inherits VerticalLayout {
                 }
             }
 
-            SettingToggle {
+            if root.is-pi: SettingToggle {
                 label: "HiFi DAC HAT";
                 checked: root.dac-enabled;
                 dark-mode: root.dark-mode;
