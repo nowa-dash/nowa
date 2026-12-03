@@ -48,6 +48,36 @@ export component SettingsPage inherits VerticalLayout {
                 }
             }
 
+            HorizontalLayout {
+                spacing: 10px;
+
+                Text {
+                    text: "COLOR";
+                    font-size: 32px;
+                    font-weight: 700;
+                    color: Theme.lit;
+                }
+
+                for color in [#7dfbee, #78ca63, #ffb340, #ff5a4f, #6fb8ff]: Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-width: 2px;
+                    border-color: Theme.accent == color ? Theme.lit : transparent;
+
+                    Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        background: Theme.dark ? color.darker(0.6) : color;
+                    }
+
+                    TouchArea {
+                        clicked => {
+                            Theme.accent = color;
+                        }
+                    }
+                }
+            }
+
             if root.is-pi: SettingToggle {
                 label: "DAC HAT";
                 checked: root.dac-enabled;

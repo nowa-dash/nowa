@@ -6,12 +6,14 @@ import "../assets/fonts/DSEG7Classic-Bold.ttf";
 export global Theme {
     // night: dimmed display
     in-out property <bool> dark: false;
+    // display colour, picked in settings
+    in-out property <color> accent: #7dfbee;
 
-    out property <color> lit: dark ? #2b9e94 : #7dfbee;
+    out property <color> lit: dark ? accent.darker(0.6) : accent;
     // translucent so it's always a shade off the glass, also where the glass glows a little in the middle
-    out property <color> ghost: dark ? #2b9e9418 : #7dfbee1c;
-    out property <color> frame: dark ? #17534e : #2c9a91;
-    out property <brush> glass: @radial-gradient(circle, #071312 0%, #020505 100%);
+    out property <color> ghost: lit.with-alpha(0.1);
+    out property <color> frame: accent.darker(dark ? 2 : 0.6);
+    out property <brush> glass: @radial-gradient(circle, accent.mix(#020505, 5%) 0%, #020505 100%);
     // solid glass colour, for text on a lit (inverted) area
     out property <color> glass-solid: #020505;
     out property <color> bezel: #0a0a0a;
