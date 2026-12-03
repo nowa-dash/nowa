@@ -174,7 +174,6 @@ export component SegText inherits Rectangle {
 
 /// Framed piece of display glass, for the sidebar and the content area.
 export component Panel inherits Rectangle {
-    border-radius: 6px;
     border-width: 2px;
     border-color: Theme.frame;
     background: Theme.glass;
@@ -190,7 +189,6 @@ export component SoftKey inherits Rectangle {
 
     // an Image child would otherwise give the key no stretch, so the play key took all the room
     horizontal-stretch: 1;
-    border-radius: 4px;
     border-width: 2px;
     border-color: touch.pressed ? Theme.lit : Theme.frame;
     background: touch.pressed ? Theme.lit : transparent;

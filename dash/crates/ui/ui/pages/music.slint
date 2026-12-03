@@ -49,7 +49,6 @@ export component MusicPage inherits VerticalLayout {
             for s in root.segments: Rectangle {
                 // segment 0 is the top one
                 property <int> n: root.segments - 1 - s;
-                border-radius: 1px;
                 background: n < level * root.segments ? Theme.lit : Theme.ghost;
             }
         }
@@ -73,7 +72,6 @@ export component MusicPage inherits VerticalLayout {
                 height: 6px;
 
                 for i in root.dots: Rectangle {
-                    border-radius: 1px;
                     background: i < bar.shown * root.dots ? Theme.lit : Theme.ghost;
                 }
             }
