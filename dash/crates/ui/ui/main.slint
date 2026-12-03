@@ -36,7 +36,7 @@ component SidebarItem inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    in-out property <int> current-page: 0;
+    in-out property <string> current-page: "music";
 
     in-out property <bool> is-playing: false;
     in-out property <bool> is-loop-enabled: false;
@@ -94,7 +94,7 @@ export component AppWindow inherits Window {
 
     Timer {
         interval: 40ms;
-        running: root.current-page == 0 && !root.android-auto-connected;
+        running: root.current-page == "music" && !root.android-auto-connected;
         triggered => {
             root.spectrum-tick();
         }
@@ -112,32 +112,32 @@ export component AppWindow inherits Window {
 
                 SidebarItem {
                     image: @image-url("../assets/icons/music.svg");
-                    active: root.current-page == 0;
+                    active: root.current-page == "music";
                     clicked => {
-                        root.current-page = 0;
+                        root.current-page = "music";
                     }
                 }
 
                 SidebarItem {
                     image: @image-url("../assets/icons/library.svg");
-                    active: root.current-page == 1;
+                    active: root.current-page == "music_library";
                     clicked => {
-                        root.current-page = 1;
+                        root.current-page = "music_library";
                     }
                 }
 
                 SidebarItem {
                     image: @image-url("../assets/icons/settings.svg");
-                    active: root.current-page == 3;
+                    active: root.current-page == "settings";
                     clicked => {
-                        root.current-page = 3;
+                        root.current-page = "settings";
                     }
                 }
             }
         }
 
         Panel {
-            if root.current-page == 0: MusicPage {
+            if root.current-page == "music": MusicPage {
                 is-playing: root.is-playing;
                 is-loop-enabled: root.is-loop-enabled;
                 is-shuffle-enabled: root.is-shuffle-enabled;
@@ -171,10 +171,10 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.current-page == 1: MusicLibraryPage {
+            if root.current-page == "music_library": MusicLibraryPage {
             }
 
-            if root.current-page == 3: SettingsPage {
+            if root.current-page == "settings": SettingsPage {
                 dark-mode: root.dark-mode;
                 app-version: root.app-version;
                 toggle-dark-mode => {
