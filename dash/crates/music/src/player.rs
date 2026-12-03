@@ -40,6 +40,15 @@ impl Player {
         Ok(())
     }
 
+    /// Skips the song that's playing, if any.
+    // rodio's skip_one counts the queue down even when it's empty, wrapping the count so empty() never turns true again.
+    // shortcut: a song ending by itself between the check and the skip still wraps it, remove this when rodio fixes it
+    pub fn skip_one(&self) {
+        if !self.player.empty() {
+            self.player.skip_one();
+        }
+    }
+
     /// Analyzer of what this player is playing.
     pub fn spectrum(&self) -> Spectrum {
         Spectrum::new(self.recent.clone())
