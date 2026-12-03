@@ -1,6 +1,7 @@
 //! A playback stream for one AA audio channel.
 use super::{client, spec};
 use futures::executor::block_on;
+use pulseaudio::protocol::stream::{BufferAttr, StreamFlags};
 use pulseaudio::protocol::PlaybackStreamParams;
 use pulseaudio::{AsPlaybackSource, PlaybackStream};
 use std::collections::VecDeque;
@@ -30,6 +31,14 @@ impl Speaker {
         let params = PlaybackStreamParams {
             sample_spec,
             channel_map,
+            buffer_attr: BufferAttr {
+                target_length: (bytes_per_sec / 10) as u32, // 100ms total latency
+                ..Default::default()
+            },
+            flags: StreamFlags {
+                adjust_latency: true,
+                ..Default::default()
+            },
             ..Default::default()
         };
         let stream =
