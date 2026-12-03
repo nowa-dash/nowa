@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 android-auto = { path = "../android-auto" }
+fastrand = "2"
 music = { path = "../music" }
 # winit for development on a desktop, KMS (+ libinput for touch) on the car; femtovg is OpenGL ES 2
 slint = { version = "1.19", default-features = false, features = ["compat-1-18", "backend-winit", "backend-linuxkms", "backend-linuxkms-libinput", "renderer-femtovg", "renderer-software"] }

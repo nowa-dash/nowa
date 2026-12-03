@@ -32,7 +32,7 @@ jobs:
         run: |
           # Latest stable Rust instead of Alpine's, linked dynamically against Alpine's libraries
           docker run --rm -v "$PWD:/w" -w /w/dash -e RUSTFLAGS="-C target-feature=-crt-static" alpine:latest sh -euc '
-            apk add build-base rustup clang-dev pkgconf linux-headers alsa-lib-dev libinput-dev eudev-dev mesa-dev libxkbcommon-dev fontconfig-dev mimalloc2
+            apk add build-base rustup clang-dev cmake pkgconf linux-headers alsa-lib-dev libinput-dev eudev-dev mesa-dev libxkbcommon-dev fontconfig-dev mimalloc2
             rustup-init -y --profile minimal
             . ~/.cargo/env
             LD_PRELOAD=/usr/lib/libmimalloc.so.2 cargo build --release --locked
@@ -56,7 +56,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libclang-dev pkg-config libasound2-dev libinput-dev libudev-dev libgbm-dev libxkbcommon-dev libfontconfig-dev
+          sudo apt-get install -y --no-install-recommends libclang-dev cmake pkg-config libasound2-dev libinput-dev libudev-dev libgbm-dev libxkbcommon-dev libfontconfig-dev
 
       - name: Build nowa-dash
         working-directory: dash
@@ -83,7 +83,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libclang-dev pkg-config libasound2-dev libinput-dev libudev-dev libgbm-dev libxkbcommon-dev libfontconfig-dev
+          sudo apt-get install -y --no-install-recommends libclang-dev cmake pkg-config libasound2-dev libinput-dev libudev-dev libgbm-dev libxkbcommon-dev libfontconfig-dev
 
       - name: Build nowa-dash
         working-directory: dash

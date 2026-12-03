@@ -4,7 +4,11 @@ use lofty::probe::Probe;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use playback_rs::{Player, Song};
+pub use player::Player;
+pub use spectrum::{BANDS, Spectrum};
+
+mod player;
+mod spectrum;
 
 /// The music folder: `MUSIC_DIR` if set, else where the music partition is mounted on the device.
 pub fn library() -> PathBuf {

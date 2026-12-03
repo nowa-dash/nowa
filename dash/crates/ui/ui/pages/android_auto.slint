@@ -1,3 +1,5 @@
+import { DisplayText } from "../custom-components.slint";
+
 export component AndroidAutoPage inherits Rectangle {
     in-out property <image> android-auto-frame;
     // video size negotiated with the phone; touches are sent in these coordinates
@@ -7,19 +9,13 @@ export component AndroidAutoPage inherits Rectangle {
     callback handle-touch(int, int, int);
     private property <bool> pressed: false;
 
-    background: #000000;
-    border-radius: 12px;
-
     VerticalLayout {
-        alignment: center;
+        alignment: start;
+        padding: 16px;
 
-        Text {
-            text: "Connect your phone to get started";
-            color: #ffffff;
-            font-size: 24px;
-            font-weight: 700;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        DisplayText {
+            text: "CONNECT PHONE";
+            font-size: 44px;
         }
     }
 

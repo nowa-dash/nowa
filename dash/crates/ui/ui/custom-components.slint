@@ -1,19 +1,77 @@
+// Early-90s car radio display. Everything is drawn as display segments on one piece of glass; unlit
+// segments of the clock, analyzer and position bar stay faintly visible ("ghosting"), like on the real thing.
+// Cyan VFD on black glass. Day runs it at full brightness, night dims it like a radio's dimmer switch.
+import "../assets/fonts/DSEG7Classic-Bold.ttf";
+
+export global Theme {
+    // night: dimmed display
+    in-out property <bool> dark: false;
+
+    out property <color> lit: dark ? #2b9e94 : #7dfbee;
+    // translucent so it's always a shade off the glass, also where the glass glows a little in the middle
+    out property <color> ghost: dark ? #2b9e9418 : #7dfbee1c;
+    out property <color> frame: dark ? #17534e : #2c9a91;
+    out property <brush> glass: @radial-gradient(circle, #071312 0%, #020505 100%);
+    // solid glass colour, for text on a lit (inverted) area
+    out property <color> glass-solid: #020505;
+    out property <color> bezel: #0a0a0a;
+}
+
+/// A line of display text in the default font, which falls back to system fonts for other scripts.
+/// Scrolls smoothly when too long, like a radio's marquee, pausing at the start of each pass.
+export component DisplayText inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: 32px;
+    in property <bool> scroll: true;
+
+    private property <bool> scrolls: root.scroll && t.preferred-width > self.width;
+    // distance from one copy of the text to the next
+    private property <length> span: t.preferred-width + root.font-size * 2;
+    private property <float> px-per-ms: 0.04;
+    private property <float> pause-ms: 2000;
+    private property <duration> start;
+
+    clip: true;
+    height: t.preferred-height;
+
+    changed text => {
+        self.start = animation-tick();
+    }
+
+    t := Text {
+        // animation-tick() is only read while scrolling, so short lines don't redraw every frame
+        x: root.scrolls
+            ? -max(0, mod((animation-tick() - root.start) / 1ms, root.pause-ms + root.span / 1px / root.px-per-ms) - root.pause-ms) * root.px-per-ms * 1px
+            : 0;
+        width: self.preferred-width;
+        text: root.text;
+        color: Theme.lit;
+        font-weight: 700;
+        font-size: root.font-size;
+    }
+
+    if root.scrolls: Text {
+        x: t.x + root.span;
+        text: root.text;
+        color: Theme.lit;
+        font-weight: 700;
+        font-size: root.font-size;
+    }
+}
+
  export component Button inherits Rectangle {
     in-out property text <=> txt.text;
     in-out property font-size <=> txt.font-size;
     in-out property text-color <=> txt.color;
-    in-out property <color> background-color: #c20000;
-    in-out property <color> background-color-pressed: #e10000;
     callback clicked <=> touch.clicked;
 
-    border-radius: 6px;
-    background: touch.pressed ? background-color-pressed : background-color;
-    height: 40px;
+    height: txt.preferred-height;
 
     txt := Text {
-        color: #ffffff;
-        font-size: 13px;
-        font-weight: 500;
+        x: 0;
+        color: Theme.lit;
+        font-size: 32px;
+        font-weight: 700;
     }
 
     touch := TouchArea { }
@@ -40,49 +98,107 @@ export component ToggleSwitch inherits Rectangle {
     callback clicked <=> touch.clicked;
     in-out property <bool> checked;
 
-    width: 50px;
-    height: 28px;
-    border-radius: 14px;
-    background: root.checked ? #c20000 : #555555;
+    width: 64px;
+    height: 34px;
+    border-width: 2px;
+    border-color: root.checked ? Theme.lit : Theme.frame;
+    background: root.checked ? Theme.lit : transparent;
 
     Rectangle {
-        width: 24px;
-        height: 24px;
-        border-radius: 12px;
-        background: #ffffff;
-        x: root.checked ? parent.width - self.width - 2px : 2px;
-        y: 2px;
+        width: 26px;
+        height: 26px;
+        background: root.checked ? Theme.glass-solid : Theme.frame;
+        x: root.checked ? parent.width - self.width - 4px : 4px;
+        y: 4px;
+        animate x {
+            duration: 120ms;
+        }
     }
 
     touch := TouchArea { }
 }
 
-/// A labelled on/off row for the settings page.
-export component SettingToggle inherits HorizontalLayout {
+/// A labelled on/off row for the settings page; tap anywhere on it.
+export component SettingToggle inherits Rectangle {
     in property <string> label;
     in property <bool> checked;
-    in property <bool> dark-mode: true;
-    callback clicked;
+    callback clicked <=> touch.clicked;
 
-    alignment: start;
-    spacing: 16px;
+    height: txt.preferred-height;
 
-    Text {
+    txt := Text {
+        x: 0;
         text: root.label;
-        font-size: 16px;
-        color: root.dark-mode ? #b0b0b0 : #555555;
-        vertical-alignment: center;
+        font-size: 32px;
+        font-weight: 700;
+        color: Theme.lit;
     }
 
     ToggleSwitch {
+        x: parent.width - self.width;
         checked: root.checked;
-        clicked => {
-            root.clicked();
-        }
+    }
+
+    touch := TouchArea { }
+}
+
+/// 7-segment readout, right aligned, with the unlit segments of `ghost` behind it.
+export component SegText inherits Rectangle {
+    in property <string> text;
+    in property <string> ghost: "88:88";
+    in property <length> font-size: 48px;
+
+    width: g.preferred-width;
+    height: g.preferred-height;
+
+    g := Text {
+        text: root.ghost;
+        color: Theme.ghost;
+        font-family: "DSEG7 Classic";
+        font-size: root.font-size;
+        horizontal-alignment: right;
+        width: 100%;
+    }
+
+    Text {
+        text: root.text;
+        color: Theme.lit;
+        font-family: "DSEG7 Classic";
+        font-size: root.font-size;
+        horizontal-alignment: right;
+        width: 100%;
     }
 }
 
-export component HorizontalDivider inherits Rectangle {
-    height: 1px;
-    background: #80808050;
+/// Framed piece of display glass, for the sidebar and the content area.
+export component Panel inherits Rectangle {
+    border-radius: 6px;
+    border-width: 2px;
+    border-color: Theme.frame;
+    background: Theme.glass;
+    clip: true;
+}
+
+/// Touch key drawn on the display glass: a thin segment outline that lights up solid while pressed.
+export component SoftKey inherits Rectangle {
+    in property <image> icon;
+    // off: icon at half brightness, for toggles that are off
+    in property <bool> on: true;
+    callback clicked <=> touch.clicked;
+
+    // an Image child would otherwise give the key no stretch, so the play key took all the room
+    horizontal-stretch: 1;
+    border-radius: 4px;
+    border-width: 2px;
+    border-color: touch.pressed ? Theme.lit : Theme.frame;
+    background: touch.pressed ? Theme.lit : transparent;
+
+    Image {
+        source: root.icon;
+        width: 36px;
+        height: 36px;
+        colorize: touch.pressed ? Theme.glass-solid : root.on ? Theme.lit : Theme.lit.transparentize(0.6);
+    }
+
+    touch := TouchArea { }
 }

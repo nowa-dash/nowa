@@ -1,7 +1,7 @@
 import { VerticalBox } from "std-widgets.slint";
 import {
+    Theme,
     Button,
-    HorizontalDivider,
     SettingToggle,
 } from "../custom-components.slint";
 
@@ -16,72 +16,73 @@ export component SettingsPage inherits VerticalLayout {
     in property <bool> reboot-needed;
     callback toggle-dac();
 
-    alignment: center;
+    // power actions need a second tap, so a bump in the road can't shut the car's radio down
+    private property <string> armed;
+
+    padding: 16px;
 
     HorizontalLayout {
-        alignment: center;
-
         VerticalLayout {
-            spacing: 8px;
-            width: 400px;
+            spacing: 10px;
 
-            Text {
-                text: "Settings";
-                font-size: 24px;
-                font-weight: 700;
-                color: root.dark-mode ? #ffffff : #000000;
+            Timer {
+                interval: 3s;
+                running: root.armed != "";
+                triggered => {
+                    root.armed = "";
+                }
             }
 
-            HorizontalDivider { }
+            Text {
+                text: "SETTINGS";
+                font-size: 20px;
+                font-weight: 700;
+                color: Theme.lit;
+            }
 
             SettingToggle {
-                label: "Dark Mode";
+                label: "NIGHT";
                 checked: root.dark-mode;
-                dark-mode: root.dark-mode;
                 clicked => {
                     root.toggle-dark-mode();
                 }
             }
 
             if root.is-pi: SettingToggle {
-                label: "HiFi DAC HAT";
+                label: "DAC HAT";
                 checked: root.dac-enabled;
-                dark-mode: root.dark-mode;
                 clicked => {
                     root.toggle-dac();
                 }
             }
 
-            if root.reboot-needed: Text {
-                text: "Reboot to apply";
-                font-size: 12px;
-                color: #e53935;
-            }
-
-            HorizontalDivider { }
-
             Button {
-                text: "Shutdown";
-                font-size: 16px;
+                text: root.armed == "off" ? "PUSH AGAIN" : "SHUTDOWN";
                 clicked => {
-                    shutdown();
+                    if (root.armed == "off") {
+                        root.shutdown();
+                    }
+                    root.armed = "off";
                 }
             }
 
             Button {
-                text: "Reboot";
-                font-size: 16px;
+                text: root.armed == "reboot" ? "PUSH AGAIN" : "REBOOT";
                 clicked => {
-                    reboot();
+                    if (root.armed == "reboot") {
+                        root.reboot();
+                    }
+                    root.armed = "reboot";
                 }
             }
 
-            HorizontalDivider { }
+            Rectangle { }
 
             Text {
-                text: "nowa-dash v" + app-version;
-                font-size: 12px;
-                color: root.dark-mode ? #707070 : #888888;
+                text: (root.reboot-needed ? "REBOOT TO APPLY" : "VERSION " + root.app-version).to-uppercase();
+                font-size: 20px;
+                font-weight: 700;
+                color: Theme.lit;
             }
         }
     }

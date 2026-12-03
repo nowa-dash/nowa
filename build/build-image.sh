@@ -45,6 +45,8 @@ apk --root "$ROOT" --initdb --update-cache --no-cache add \
 	alsa-lib \
 	fontconfig \
 	font-dejavu \
+	font-noto-all \
+	font-noto-cjk \
 	pipewire \
 	pipewire-pulse \
 	pipewire-alsa \

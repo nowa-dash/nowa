@@ -3,36 +3,32 @@ import { MusicLibraryPage } from "./pages/music_library.slint";
 import { AndroidAutoPage } from "./pages/android_auto.slint";
 import { SettingsPage } from "./pages/settings.slint";
 import {
-    Button,
+    Theme,
     ImageButton,
-    HorizontalDivider,
+    Panel,
 } from "./custom-components.slint";
 
 component SidebarItem inherits Rectangle {
     in-out property <image> image;
     in-out property <bool> active;
-    in-out property <bool> dark-mode: true;
     callback clicked;
 
-    width: 100px;
-    height: 80px;
-
-    background: active ? @linear-gradient(90deg, #e5393522 0%, #12121200 100%) : transparent;
+    width: 84px;
 
     Rectangle {
         x: 0;
         width: 4px;
         height: 50%;
         y: (parent.height - self.height) / 2;
-        background: active ? #e53935 : transparent;
+        background: active ? Theme.lit : transparent;
         border-radius: 2px;
     }
 
     ImageButton {
         image: root.image;
-        image-width: 42px;
-        image-height: 42px;
-        image-color: active ? #e53935 : root.dark-mode ? #888888 : #666666;
+        image-width: 48px;
+        image-height: 48px;
+        image-color: active ? Theme.lit : Theme.lit.transparentize(0.6);
         clicked => {
             root.clicked();
         }
@@ -46,19 +42,21 @@ export component AppWindow inherits Window {
     in-out property <bool> is-loop-enabled: false;
     in-out property <bool> is-shuffle-enabled: false;
 
-    in-out property <string> track-title: "Title";
-    in-out property <string> artist-name: "Artist";
-    in-out property <string> album-name: "Album";
+    in-out property <string> track-title: "No Disc";
+    in-out property <string> artist-name: "Nowa Dash";
+    in-out property <string> album-name: "";
 
     in-out property <float> progress: 0.0;
     in-out property <string> current-time: "0:00";
     in-out property <string> total-time: "0:00";
+    in property <[float]> spectrum;
+    callback spectrum-tick();
 
     in-out property <image> android-auto-frame;
     in-out property <int> android-auto-width: 800;
     in-out property <int> android-auto-height: 480;
 
-    in-out property <bool> dark-mode: true;
+    in-out property <bool> dark-mode <=> Theme.dark;
 
     callback play-pause();
     callback next-track();
@@ -84,28 +82,29 @@ export component AppWindow inherits Window {
     width: 800px;
     height: 480px;
 
-    background: root.dark-mode ? #000000 : #e8e8e8;
+    default-font-family: "DejaVu Sans";
+    background: Theme.bezel;
+
+    Timer {
+        interval: 40ms;
+        running: root.current-page == 0;
+        triggered => {
+            root.spectrum-tick();
+        }
+    }
 
     HorizontalLayout {
         spacing: 10px;
         padding: 10px;
 
-        Rectangle {
-            background: root.dark-mode ? #121212 : #ffffff;
-            border-radius: 12px;
-            border-width: 1px;
-            border-color: root.dark-mode ? #70707084 : #c8c8c880;
-
+        Panel {
             VerticalLayout {
                 width: 100px;
-                alignment: center;
-                spacing: 16px;
-                padding-top: 16px;
-                padding-bottom: 24px;
+                spacing: 4px;
+                padding: 8px;
 
                 SidebarItem {
                     image: @image-url("../assets/icons/music.svg");
-                    dark-mode: root.dark-mode;
                     active: root.current-page == 0;
                     clicked => {
                         root.current-page = 0;
@@ -114,7 +113,6 @@ export component AppWindow inherits Window {
 
                 SidebarItem {
                     image: @image-url("../assets/icons/library.svg");
-                    dark-mode: root.dark-mode;
                     active: root.current-page == 1;
                     clicked => {
                         root.current-page = 1;
@@ -123,7 +121,6 @@ export component AppWindow inherits Window {
 
                 SidebarItem {
                     image: @image-url("../assets/icons/android_auto.svg");
-                    dark-mode: root.dark-mode;
                     active: root.current-page == 2;
                     clicked => {
                         root.current-page = 2;
@@ -132,7 +129,6 @@ export component AppWindow inherits Window {
 
                 SidebarItem {
                     image: @image-url("../assets/icons/settings.svg");
-                    dark-mode: root.dark-mode;
                     active: root.current-page == 3;
                     clicked => {
                         root.current-page = 3;
@@ -141,14 +137,8 @@ export component AppWindow inherits Window {
             }
         }
 
-        Rectangle {
-            background: root.dark-mode ? #121212 : #ffffff;
-            border-radius: 12px;
-            border-width: 1px;
-            border-color: root.dark-mode ? #70707084 : #c8c8c880;
-
+        Panel {
             if root.current-page == 0: MusicPage {
-                dark-mode: root.dark-mode;
                 is-playing: root.is-playing;
                 is-loop-enabled: root.is-loop-enabled;
                 is-shuffle-enabled: root.is-shuffle-enabled;
@@ -160,6 +150,7 @@ export component AppWindow inherits Window {
                 progress: root.progress;
                 current-time: root.current-time;
                 total-time: root.total-time;
+                spectrum: root.spectrum;
 
                 play-pause => {
                     root.play-pause();
@@ -182,7 +173,6 @@ export component AppWindow inherits Window {
             }
 
             if root.current-page == 1: MusicLibraryPage {
-                dark-mode: root.dark-mode;
             }
 
             if root.current-page == 2: AndroidAutoPage {
