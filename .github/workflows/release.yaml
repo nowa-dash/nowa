@@ -9,7 +9,7 @@ permissions:
 jobs:
   get-version:
     name: Get the version
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       tag: ${{ steps.version.outputs.tag }}
 
@@ -23,7 +23,7 @@ jobs:
   build-dash-arm-musl:
     name: Build nowa-dash aarch64-musl
     needs: get-version
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
 
     steps:
       - uses: actions/checkout@main
@@ -48,7 +48,7 @@ jobs:
   build-dash-arm:
     name: Build nowa-dash aarch64
     needs: get-version
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
 
     steps:
       - uses: actions/checkout@main
@@ -75,7 +75,7 @@ jobs:
   build-dash-amd:
     name: Build nowa-dash amd64
     needs: get-version
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       - uses: actions/checkout@main
@@ -102,7 +102,7 @@ jobs:
   build-pi-image:
     name: Build bootable image
     needs: ["build-dash-arm-musl", "get-version"]
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     env:
       IMG_NAME: nowa-${{ needs.get-version.outputs.tag }}-aarch64.img
 
@@ -133,7 +133,7 @@ jobs:
   create-release:
     name: Create the release and upload all files
     needs: ["get-version", "build-dash-arm", "build-dash-arm-musl", "build-dash-amd", "build-pi-image"]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Download all artifacts
