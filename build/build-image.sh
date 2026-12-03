@@ -6,7 +6,6 @@ DASH=$2
 [ -f "$DASH" ] || { echo "binary not found: $DASH" >&2; exit 1; }
 
 BOOT_MB=256
-IMG_MB=10240
 ROOT=$(mktemp -d)
 
 # Install the system into $ROOT. Package scripts run in a chroot, so it needs /dev and /proc.
@@ -117,7 +116,10 @@ rm -rf "${ROOT:?}"/boot/*
 
 # Root partition, filled straight from $ROOT
 rm -f root.img
-truncate -s $((IMG_MB - BOOT_MB - 1))M root.img
+# Contents + 10% for ext4 metadata (inodes, journal) + 200 MiB free space
+ROOT_MB=$(( $(du -sm "$ROOT" | cut -f1) * 11 / 10 + 200 ))
+IMG_MB=$((BOOT_MB + 1 + ROOT_MB))
+truncate -s ${ROOT_MB}M root.img
 mkfs.ext4 -q -F -U "$ROOT_UUID" -L root -d "$ROOT" root.img
 
 # Disk image: MBR with the two partitions
