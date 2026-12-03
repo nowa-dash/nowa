@@ -1,10 +1,11 @@
 # dash
 
-The car UI: one Slint app plus feature crates, all in `crates/`.
+The car UI: a Slint app at the top level, feature crates in `crates/`.
 
-| Crate | What |
+| Path | What |
 |---|---|
-| `crates/ui` | Slint UI (`ui/`), glue per page in `src/` |
+| `ui/`, `assets/` | Slint UI, fonts and icons |
+| `src/` | `nowa-dash` binary: glue per page |
 | `crates/android-auto` | wired Android Auto, no UI |
 | `crates/music` | local music library and playback |
 
