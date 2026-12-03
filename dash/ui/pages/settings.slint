@@ -11,6 +11,7 @@ export component SettingsPage inherits VerticalLayout {
     callback shutdown();
     callback reboot();
     callback toggle-dark-mode();
+    callback pick-color(color);
     in property <bool> is-pi;
     in property <bool> dac-enabled;
     in property <bool> reboot-needed;
@@ -72,7 +73,7 @@ export component SettingsPage inherits VerticalLayout {
 
                     TouchArea {
                         clicked => {
-                            Theme.accent = color;
+                            root.pick-color(color);
                         }
                     }
                 }

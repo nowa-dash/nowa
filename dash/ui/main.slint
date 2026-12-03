@@ -57,6 +57,7 @@ export component AppWindow inherits Window {
     in-out property <bool> android-auto-connected;
 
     in-out property <bool> dark-mode <=> Theme.dark;
+    in-out property <color> accent <=> Theme.accent;
 
     callback play-pause();
     callback next-track();
@@ -70,6 +71,7 @@ export component AppWindow inherits Window {
     callback shutdown();
     callback reboot();
     callback toggle-dark-mode();
+    callback pick-color(color);
     in property <bool> is-pi;
     in-out property <bool> dac-enabled;
     in-out property <bool> reboot-needed;
@@ -178,6 +180,9 @@ export component AppWindow inherits Window {
                 app-version: root.app-version;
                 toggle-dark-mode => {
                     root.toggle-dark-mode();
+                }
+                pick-color(color) => {
+                    root.pick-color(color);
                 }
                 is-pi: root.is-pi;
                 dac-enabled: root.dac-enabled;

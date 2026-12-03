@@ -1,7 +1,7 @@
-use slint::ComponentHandle;
+use slint::{Color, ComponentHandle};
 use std::process::Command;
 
-use crate::AppWindow;
+use crate::{AppWindow, prefs};
 
 pub fn start(ui: &AppWindow) {
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
@@ -30,8 +30,26 @@ pub fn start(ui: &AppWindow) {
     ui.on_toggle_dark_mode(move || {
         let ui = ui_handle.unwrap();
         ui.set_dark_mode(!ui.get_dark_mode());
-        // TODO: store theme in appsettings somewhere
     });
+
+    if let Some(color) = prefs::load().color.as_deref().and_then(parse_color) {
+        ui.set_accent(color);
+    }
+    let ui_handle = ui.as_weak();
+    ui.on_pick_color(move |color| {
+        ui_handle.unwrap().set_accent(color);
+        let hex = format!("#{:06x}", color.as_argb_encoded() & 0xff_ffff);
+        prefs::update(|p| p.color = Some(hex));
+    });
+}
+
+/// "#rrggbb" to a color; anything else is ignored so a hand-edited typo keeps the default.
+fn parse_color(hex: &str) -> Option<Color> {
+    let hex = hex.strip_prefix('#')?;
+    let rgb = u32::from_str_radix(hex, 16)
+        .ok()
+        .filter(|_| hex.len() == 6)?;
+    Some(Color::from_argb_encoded(0xff00_0000 | rgb))
 }
 
 /// Runs one of the image's helper scripts (rootfs/usr/local/libexec/nowa/<name>) as root, through the

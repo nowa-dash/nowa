@@ -10,10 +10,8 @@ pub use spectrum::{BANDS, Spectrum};
 mod player;
 mod spectrum;
 
-/// The music folder: `MUSIC_DIR` if set, else where the music partition is mounted on the device.
-pub fn library() -> PathBuf {
-    std::env::var_os("MUSIC_DIR").map_or_else(|| "/storage/music".into(), PathBuf::from)
-}
+/// The music folder: where the music partition is mounted on the device.
+pub const LIBRARY: &str = "/storage/music";
 
 pub struct Track {
     pub title: String,

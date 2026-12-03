@@ -10,6 +10,7 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 mod aa;
 mod music;
+mod prefs;
 mod settings;
 
 fn main() -> Result<(), Box<dyn Error>> {

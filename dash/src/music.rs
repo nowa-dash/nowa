@@ -1,5 +1,5 @@
 //! Connects the music crate to the music page: playback controls and now-playing info.
-use crate::AppWindow;
+use crate::{AppWindow, prefs};
 use music::{Player, format_time};
 use slint::{ComponentHandle, Model, VecModel, Weak};
 use std::rc::Rc;
@@ -10,6 +10,9 @@ use std::thread;
 use std::time::Duration;
 
 pub fn start(ui: &AppWindow) {
+    let saved = prefs::load();
+    ui.set_is_loop_enabled(saved.looping);
+    ui.set_is_shuffle_enabled(saved.shuffle);
     let player = match Player::new() {
         Ok(p) => Arc::new(p),
         Err(e) => return eprintln!("music: no audio output: {e}"),
@@ -29,12 +32,16 @@ pub fn start(ui: &AppWindow) {
     let w = ui.as_weak();
     ui.on_toggle_loop(move || {
         let ui = w.unwrap();
-        ui.set_is_loop_enabled(!ui.get_is_loop_enabled());
+        let on = !ui.get_is_loop_enabled();
+        ui.set_is_loop_enabled(on);
+        prefs::update(|p| p.looping = on);
     });
     let w = ui.as_weak();
     ui.on_toggle_shuffle(move || {
         let ui = w.unwrap();
-        ui.set_is_shuffle_enabled(!ui.get_is_shuffle_enabled());
+        let on = !ui.get_is_shuffle_enabled();
+        ui.set_is_shuffle_enabled(on);
+        prefs::update(|p| p.shuffle = on);
     });
     let controls = Arc::new(Controls::default());
     let (p, c) = (player.clone(), controls.clone());
@@ -88,7 +95,7 @@ fn seek(player: &Player, pos: Duration) {
 /// Plays the library in order, over and over, keeping the now-playing info up to date. When a song ends, loop
 /// plays it again and shuffle picks a random one; next and previous skip loop.
 fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
-    let songs = music::scan(music::library());
+    let songs = music::scan(music::LIBRARY);
     // songs played before this one, for previous
     let mut history = Vec::new();
     let mut next = 0;
