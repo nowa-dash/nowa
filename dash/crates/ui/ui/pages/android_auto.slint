@@ -1,5 +1,3 @@
-import { DisplayText } from "../custom-components.slint";
-
 export component AndroidAutoPage inherits Rectangle {
     in-out property <image> android-auto-frame;
     // video size negotiated with the phone; touches are sent in these coordinates
@@ -9,15 +7,8 @@ export component AndroidAutoPage inherits Rectangle {
     callback handle-touch(int, int, int);
     private property <bool> pressed: false;
 
-    VerticalLayout {
-        alignment: start;
-        padding: 16px;
-
-        DisplayText {
-            text: "CONNECT PHONE";
-            font-size: 44px;
-        }
-    }
+    // covers the dash, also around the video when its aspect ratio differs from the screen
+    background: #000000;
 
     TouchArea {
         property <bool> wc: self.width / self.height <= root.video-width / root.video-height;

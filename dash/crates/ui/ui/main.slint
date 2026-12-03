@@ -55,6 +55,7 @@ export component AppWindow inherits Window {
     in-out property <image> android-auto-frame;
     in-out property <int> android-auto-width: 800;
     in-out property <int> android-auto-height: 480;
+    in-out property <bool> android-auto-connected;
 
     in-out property <bool> dark-mode <=> Theme.dark;
 
@@ -76,6 +77,12 @@ export component AppWindow inherits Window {
     callback toggle-dac();
     callback handle-android-auto-touch(int, int, int);
 
+    changed android-auto-connected => {
+        if (self.android-auto-connected && self.is-playing) {
+            self.play-pause();
+        }
+    }
+
     title: "Nowa Dash";
     // Hardcoded because this is the raspberry pi 7 inch touchscreen resolution
     // I don't wanna mess with scaling, nobody is gonna use this project anyway
@@ -87,7 +94,7 @@ export component AppWindow inherits Window {
 
     Timer {
         interval: 40ms;
-        running: root.current-page == 0;
+        running: root.current-page == 0 && !root.android-auto-connected;
         triggered => {
             root.spectrum-tick();
         }
@@ -116,14 +123,6 @@ export component AppWindow inherits Window {
                     active: root.current-page == 1;
                     clicked => {
                         root.current-page = 1;
-                    }
-                }
-
-                SidebarItem {
-                    image: @image-url("../assets/icons/android_auto.svg");
-                    active: root.current-page == 2;
-                    clicked => {
-                        root.current-page = 2;
                     }
                 }
 
@@ -175,15 +174,6 @@ export component AppWindow inherits Window {
             if root.current-page == 1: MusicLibraryPage {
             }
 
-            if root.current-page == 2: AndroidAutoPage {
-                android-auto-frame: root.android-auto-frame;
-                video-width: root.android-auto-width;
-                video-height: root.android-auto-height;
-                handle-touch(x, y, action) => {
-                    root.handle-android-auto-touch(x, y, action);
-                }
-            }
-
             if root.current-page == 3: SettingsPage {
                 dark-mode: root.dark-mode;
                 app-version: root.app-version;
@@ -203,6 +193,16 @@ export component AppWindow inherits Window {
                     root.reboot();
                 }
             }
+        }
+    }
+
+    // Fullscreen android auto
+    if root.android-auto-connected: AndroidAutoPage {
+        android-auto-frame: root.android-auto-frame;
+        video-width: root.android-auto-width;
+        video-height: root.android-auto-height;
+        handle-touch(x, y, action) => {
+            root.handle-android-auto-touch(x, y, action);
         }
     }
 }

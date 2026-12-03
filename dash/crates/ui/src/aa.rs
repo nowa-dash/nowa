@@ -1,4 +1,4 @@
-//! Connects the android-auto crate to the Android Auto page: frames in, touches out.
+//! Connects the android-auto crate to the Android Auto overlay: frames in, touches out.
 use crate::AppWindow;
 use android_auto::{Config, Display, Touch};
 use slint::{ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, Weak};
@@ -46,11 +46,12 @@ struct Frames {
 }
 
 impl Display for Screen {
-    fn connected(&self, _on: bool) {
+    fn connected(&self, on: bool) {
         self.frames.pending.lock().unwrap().take();
-        let _ = self
-            .ui
-            .upgrade_in_event_loop(|ui| ui.set_android_auto_frame(Image::default()));
+        let _ = self.ui.upgrade_in_event_loop(move |ui| {
+            ui.set_android_auto_frame(Image::default());
+            ui.set_android_auto_connected(on);
+        });
     }
 
     fn frame(&self, width: u32, height: u32, draw: &mut dyn FnMut(&mut [u8])) {
