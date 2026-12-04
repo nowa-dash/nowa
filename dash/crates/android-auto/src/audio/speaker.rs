@@ -1,8 +1,8 @@
 //! A playback stream for one AA audio channel.
 use super::{client, spec};
 use futures::executor::block_on;
-use pulseaudio::protocol::stream::{BufferAttr, StreamFlags};
 use pulseaudio::protocol::PlaybackStreamParams;
+use pulseaudio::protocol::stream::{BufferAttr, StreamFlags};
 use pulseaudio::{AsPlaybackSource, PlaybackStream};
 use std::collections::VecDeque;
 use std::io::Read;
