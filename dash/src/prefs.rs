@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const PATH: &str = "/storage/dash.toml";
 
@@ -12,6 +12,8 @@ pub struct Prefs {
     pub shuffle: bool,
     #[serde(rename = "loop")]
     pub looping: bool,
+    /// song that was playing, to continue it on the next start
+    pub song: Option<PathBuf>,
 }
 
 /// Missing file or bad TOML gives the defaults; the next change rewrites it.

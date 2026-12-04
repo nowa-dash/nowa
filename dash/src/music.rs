@@ -98,7 +98,12 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
     let songs = music::scan(music::LIBRARY);
     // songs played before this one, for previous
     let mut history = Vec::new();
-    let mut next = 0;
+    // start with the song the last run was on; a song that's gone starts the library over
+    let saved = prefs::load().song;
+    let mut next = songs
+        .iter()
+        .position(|p| Some(p) == saved.as_ref())
+        .unwrap_or(0);
     // songs in a row that failed to load; all of them failing ends playback instead of spinning
     let mut failed = 0;
     while let Some(path) = songs.get(next).cloned()
@@ -117,6 +122,7 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             continue;
         }
         failed = 0;
+        prefs::update(|p| p.song = Some(path.clone()));
         let duration = track.duration.as_secs();
         controls
             .duration_ms
