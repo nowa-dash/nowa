@@ -6,7 +6,7 @@ license.workspace = true
 description = "Local music library and playback"
 
 [dependencies]
-lofty = "0.25"
+lofty = "0.26"
 realfft = "3"
 # opus support is only on master so far (RustAudio/rodio/pull/851); back to a crates.io version once it is released
 rodio = { git = "https://github.com/RustAudio/rodio", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav", "symphonia-libopus"] }
