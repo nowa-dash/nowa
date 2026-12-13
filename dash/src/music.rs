@@ -93,36 +93,38 @@ fn seek(player: &Player, pos: Duration) {
 }
 
 /// Plays the library in order, over and over, keeping the now-playing info up to date. When a song ends, loop
-/// plays it again and shuffle picks a random one; next and previous skip loop.
+/// plays it again and shuffle follows the shuffled order; next and previous skip loop.
 fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
     let songs = music::scan(music::LIBRARY);
     // songs played before this one, for previous
     let mut history = Vec::new();
     // start with the song the last run was on; a song that's gone starts the library over
-    let saved = prefs::load().song;
+    let saved = prefs::load();
+    let mut seed = saved.shuffle_seed;
     let mut next = songs
         .iter()
-        .position(|p| Some(p) == saved.as_ref())
+        .position(|p| Some(p) == saved.song.as_ref())
         .unwrap_or(0);
-    // songs in a row that failed to load; all of them failing ends playback instead of spinning
+    // songs in a row that failed to load; all of them failing ends playback instead of spinning.
+    // Twice the library, because a reshuffle can bring up the same bad files again
     let mut failed = 0;
     while let Some(path) = songs.get(next).cloned()
-        && failed < songs.len()
+        && failed < 2 * songs.len()
     {
         let current = next;
-        // songs that fail to load just move on
-        next = (current + 1) % songs.len();
         // tags first: a song without them shouldn't be left playing while the next one queues
-        let Some(track) = music::track(&path) else {
+        let loaded = music::track(&path).filter(|_| player.append_file(&path).is_ok());
+        let Some(track) = loaded else {
+            // songs that fail to load just move on
             failed += 1;
+            next = following(current, songs.len(), toggles(ui).1, &mut seed);
             continue;
         };
-        if player.append_file(&path).is_err() {
-            failed += 1;
-            continue;
-        }
         failed = 0;
-        prefs::update(|p| p.song = Some(path.clone()));
+        prefs::update(|p| {
+            p.song = Some(path.clone());
+            p.shuffle_seed = seed;
+        });
         let duration = track.duration.as_secs();
         controls
             .duration_ms
@@ -155,17 +157,47 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             continue;
         }
         history.push(current);
-        // the toggles live in the UI, read them on its thread
-        let (tx, rx) = mpsc::channel();
-        let _ = ui.upgrade_in_event_loop(move |ui| {
-            let _ = tx.send((ui.get_is_loop_enabled(), ui.get_is_shuffle_enabled()));
-        });
-        let (looping, shuffle) = rx.recv().unwrap_or_default();
-        if skip != NEXT && looping {
-            next = current;
-        } else if shuffle && songs.len() > 1 {
-            // any song but this one
-            next = (current + 1 + fastrand::usize(..songs.len() - 1)) % songs.len();
+        let (looping, shuffle) = toggles(ui);
+        next = if skip != NEXT && looping {
+            current
+        } else {
+            following(current, songs.len(), shuffle, &mut seed)
+        };
+    }
+}
+
+/// Loop and shuffle. They live in the UI, so this reads them on its thread.
+fn toggles(ui: &Weak<AppWindow>) -> (bool, bool) {
+    let (tx, rx) = mpsc::channel();
+    let _ = ui.upgrade_in_event_loop(move |ui| {
+        let _ = tx.send((ui.get_is_loop_enabled(), ui.get_is_shuffle_enabled()));
+    });
+    rx.recv().unwrap_or_default()
+}
+
+/// The song after `current`. Shuffled, every song comes up once before `seed` changes to a new order.
+fn following(current: usize, len: usize, shuffle: bool, seed: &mut u32) -> usize {
+    if !shuffle || len < 2 {
+        return (current + 1) % len;
+    }
+    let shuffled = |seed: u32| {
+        let mut order: Vec<usize> = (0..len).collect();
+        fastrand::Rng::with_seed(seed.into()).shuffle(&mut order);
+        order
+    };
+    if let Some(next) = shuffled(*seed)
+        .into_iter()
+        .skip_while(|&s| s != current)
+        .nth(1)
+    {
+        return next;
+    }
+    loop {
+        *seed = fastrand::u32(..);
+        let first = shuffled(*seed)[0];
+        // not the song that just ended
+        if first != current {
+            return first;
         }
     }
 }

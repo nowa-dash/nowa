@@ -10,6 +10,8 @@ pub struct Prefs {
     /// accent color as "#rrggbb"; none keeps the theme's default
     pub color: Option<String>,
     pub shuffle: bool,
+    /// recreates the shuffled order; with `song` it marks the place in it
+    pub shuffle_seed: u32,
     #[serde(rename = "loop")]
     pub looping: bool,
     /// song that was playing, to continue it on the next start
