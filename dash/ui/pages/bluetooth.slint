@@ -1,0 +1,130 @@
+import { Theme, Button, DisplayText, Spinner } from "../custom-components.slint";
+
+export struct BtDevice {
+    // BlueZ object path, its id
+    path: string,
+    name: string,
+    connected: bool,
+}
+
+/// BlueZ's side, kept up by dash/src/bluetooth.rs.
+export global BtState {
+    // false without BlueZ: then there's only the local files
+    in property <bool> available;
+    in property <[BtDevice]> devices;
+    in property <bool> is-pairing;
+    // what phones see this one as
+    in property <string> name;
+    // the phone being connected to, while it is
+    in property <string> connecting;
+    callback pairing(bool);
+    callback select(string);
+    callback remove(string);
+}
+
+/// Paired phones: choosing the one that plays, pairing new ones, removing them. The library's Bluetooth side.
+export component BluetoothDevices inherits VerticalLayout {
+
+    // removing needs a second tap, like the power buttons
+    private property <string> armed;
+
+    spacing: 10px;
+
+    Timer {
+        interval: 3s;
+        running: root.armed != "";
+        triggered => {
+            root.armed = "";
+        }
+    }
+
+    Button {
+        text: BtState.is-pairing ? "STOP PAIRING" : "ADD DEVICE";
+        clicked => {
+            BtState.pairing(!BtState.is-pairing);
+        }
+    }
+
+    if BtState.is-pairing: DisplayText {
+        text: ("On your phone, pair with " + BtState.name).to-uppercase();
+        font-size: 24px;
+    }
+
+    Rectangle {
+        height: 2px;
+        background: Theme.frame;
+    }
+
+    if BtState.devices.length == 0: DisplayText {
+        text: "NO PAIRED DEVICES";
+        font-size: 24px;
+        opacity: 0.6;
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+
+        VerticalLayout {
+            alignment: start;
+            spacing: 14px;
+
+            for device in BtState.devices: HorizontalLayout {
+                property <bool> busy: BtState.connecting == device.path;
+
+                spacing: 16px;
+
+                // tap a phone to play from it
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: info.preferred-height;
+
+                    info := VerticalLayout {
+                        DisplayText {
+                            text: (device.connected ? "▶ " : "") + device.name.to-uppercase();
+                            font-size: 28px;
+                            opacity: device.connected || busy ? 1 : 0.6;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+
+                            if busy: Spinner { }
+
+                            Text {
+                                text: busy ? "CONNECTING" : device.connected ? "CONNECTED" : "TAP TO PLAY FROM THIS PHONE";
+                                font-size: 16px;
+                                font-weight: 700;
+                                color: busy || device.connected ? Theme.lit : Theme.lit.transparentize(0.6);
+                            }
+                        }
+                    }
+
+                    TouchArea {
+                        clicked => {
+                            if (BtState.connecting == "" && !device.connected) {
+                                BtState.select(device.path);
+                            }
+                        }
+                    }
+                }
+
+                Button {
+                    width: 170px;
+                    // big enough to hit while driving
+                    height: 48px;
+                    font-size: 24px;
+                    text: root.armed == device.path ? "PUSH AGAIN" : "REMOVE";
+                    clicked => {
+                        if (root.armed == device.path) {
+                            BtState.remove(device.path);
+                            root.armed = "";
+                        } else {
+                            root.armed = device.path;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

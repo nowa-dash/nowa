@@ -12,6 +12,7 @@ error_logger="logger -t nowa -p daemon.err"
 
 depend() {
 	need user.driver # PipeWire and the rest of driver's session
+	after bluetooth # BlueZ, for the phone
 }
 
 start_pre() {

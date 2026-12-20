@@ -202,3 +202,20 @@ export component SoftKey inherits Rectangle {
 
     touch := TouchArea { }
 }
+
+/// Loading spinner
+export component Spinner inherits Rectangle {
+    private property <int> lit: mod(floor(animation-tick() / 90ms), 8);
+
+    width: 18px;
+    height: 18px;
+
+    for i in 8: Rectangle {
+        property <length> dot: root.width / 4;
+        x: (root.width - self.dot) / 2 * (1 + sin(i * 45deg));
+        y: (root.height - self.dot) / 2 * (1 - cos(i * 45deg));
+        width: self.dot;
+        height: self.dot;
+        background: i == root.lit ? Theme.lit : Theme.lit.transparentize(0.75);
+    }
+}

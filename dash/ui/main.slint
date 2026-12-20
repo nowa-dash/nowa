@@ -2,6 +2,7 @@ import { MusicPage } from "./pages/music.slint";
 import { MusicLibraryPage } from "./pages/music_library.slint";
 import { AndroidAutoPage } from "./pages/android_auto.slint";
 import { SettingsPage } from "./pages/settings.slint";
+export { BtState } from "./pages/bluetooth.slint";
 import {
     Theme,
     ImageButton,
@@ -40,6 +41,8 @@ export component AppWindow inherits Window {
     in-out property <bool> is-playing: false;
     in-out property <bool> is-loop-enabled: false;
     in-out property <bool> is-shuffle-enabled: false;
+    // what plays: "local" or "bluetooth", the names of Source in dash/src/prefs.rs
+    in-out property <string> source: "local";
 
     in-out property <string> track-title: "No music found";
     in-out property <string> artist-name: "Download music to /storage/music";
@@ -65,6 +68,7 @@ export component AppWindow inherits Window {
     callback toggle-loop();
     callback toggle-shuffle();
     callback set-progress(float);
+    callback set-source(string);
 
     in-out property <string> app-version: "Unknown";
 
@@ -173,6 +177,10 @@ export component AppWindow inherits Window {
             }
 
             if root.current-page == "music_library": MusicLibraryPage {
+                source: root.source;
+                set-source(source) => {
+                    root.set-source(source);
+                }
             }
 
             if root.current-page == "settings": SettingsPage {

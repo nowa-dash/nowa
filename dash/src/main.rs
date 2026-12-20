@@ -9,6 +9,7 @@ slint::include_modules!();
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 mod aa;
+mod bluetooth;
 mod music;
 mod prefs;
 mod settings;
@@ -16,7 +17,8 @@ mod settings;
 fn main() -> Result<(), Box<dyn Error>> {
     let ui = AppWindow::new()?;
     aa::start(&ui);
-    music::start(&ui);
+    let phone = bluetooth::start(&ui);
+    music::start(&ui, phone);
     settings::start(&ui);
     ui.run()?;
     Ok(())

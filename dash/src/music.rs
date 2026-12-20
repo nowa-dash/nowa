@@ -1,15 +1,19 @@
-//! Connects the music crate to the music page: playback controls and now-playing info.
-use crate::{AppWindow, prefs};
-use music::{Player, format_time};
+//! Connects the music crate to the music page: playback controls and now-playing info, from the library
+//! or a Bluetooth phone.
+use crate::AppWindow;
+use crate::bluetooth::{Bluetooth, Playing};
+use crate::prefs::{self, Source};
+use music::{Monitor, Player, Spectrum, format_time};
 use slint::{ComponentHandle, Model, VecModel, Weak};
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-pub fn start(ui: &AppWindow) {
+/// `phone` is none without Bluetooth, and then the library is the only source.
+pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
     let saved = prefs::load();
     ui.set_is_loop_enabled(saved.looping);
     ui.set_is_shuffle_enabled(saved.shuffle);
@@ -18,9 +22,46 @@ pub fn start(ui: &AppWindow) {
         Err(e) => return eprintln!("music: no audio output: {e}"),
     };
     player.pause();
+    let controls = Arc::new(Controls {
+        phone,
+        ..Default::default()
+    });
+    // the analyzer for the phone, which plays outside this app
+    let monitor = controls.phone.as_ref().and_then(|_| Monitor::new());
+    let phone_spectrum = monitor.as_ref().map(Monitor::spectrum);
 
-    let (p, w) = (player.clone(), ui.as_weak());
+    let (p, c, w) = (player.clone(), controls.clone(), ui.as_weak());
+    ui.on_set_source(move |name| {
+        let Ok(source) = name.parse::<Source>() else {
+            return eprintln!("music: no source {name}");
+        };
+        let ui = w.unwrap();
+        let on = source == Source::Bluetooth;
+        // one source plays at a time: the library pauses; on the library, the poll blocks the phones and
+        // pairing stops, so no new one gets in either
+        p.pause();
+        if let Some(b) = &c.phone {
+            if !on {
+                b.discoverable(false);
+            }
+            // only with a choice: a run without BlueZ keeps Bluetooth for the next
+            prefs::update(|p| p.source = source);
+        }
+        *c.source.lock().unwrap() = source;
+        ui.set_source(<&str>::from(source).into());
+        ui.set_is_playing(false);
+        if let Some(m) = &monitor {
+            m.set(on);
+        }
+    });
+
+    let (p, c, w) = (player.clone(), controls.clone(), ui.as_weak());
     ui.on_play_pause(move || {
+        if let Some(b) = c.active_phone() {
+            // the phone's status comes back through the poll
+            let playing = w.unwrap().get_is_playing();
+            return b.press(if playing { "Pause" } else { "Play" });
+        }
         let playing = p.is_paused();
         if playing {
             p.play();
@@ -43,14 +84,19 @@ pub fn start(ui: &AppWindow) {
         ui.set_is_shuffle_enabled(on);
         prefs::update(|p| p.shuffle = on);
     });
-    let controls = Arc::new(Controls::default());
     let (p, c) = (player.clone(), controls.clone());
     ui.on_next_track(move || {
+        if let Some(b) = c.active_phone() {
+            return b.press("Next");
+        }
         c.skip.store(NEXT, Ordering::Relaxed);
         p.skip_one();
     });
     let (p, c) = (player.clone(), controls.clone());
     ui.on_previous_track(move || {
+        if let Some(b) = c.active_phone() {
+            return b.press("Previous");
+        }
         // like a CD player: the first press goes back to the start of the song
         if p.get_pos() > Duration::from_secs(3) {
             seek(&p, Duration::ZERO);
@@ -61,12 +107,28 @@ pub fn start(ui: &AppWindow) {
     });
     let (p, c) = (player.clone(), controls.clone());
     ui.on_set_progress(move |progress| {
+        // shortcut: BlueZ can't seek the phone (AVRCP only fast-forwards), so the bar does nothing on Bluetooth
+        if c.active_phone().is_some() {
+            return;
+        }
         let duration = Duration::from_millis(c.duration_ms.load(Ordering::Relaxed));
         seek(&p, duration.mul_f32(progress.clamp(0.0, 1.0)));
     });
 
-    spectrum(ui, player.clone());
+    spectrum(ui, player.clone(), phone_spectrum, controls.clone());
 
+    // back on the source of the last run; without BlueZ this run, the library is the only one
+    let source = if controls.phone.is_some() {
+        saved.source
+    } else {
+        Source::Local
+    };
+    ui.invoke_set_source(<&str>::from(source).into());
+
+    if let Some(phone) = controls.phone.clone() {
+        let (c, w) = (controls.clone(), ui.as_weak());
+        thread::spawn(move || show_phone(&phone, &w, &c));
+    }
     let w = ui.as_weak();
     thread::spawn(move || play_library(&player, &w, &controls));
 }
@@ -81,6 +143,22 @@ struct Controls {
     skip: AtomicU8,
     /// length of the song that's playing, for seeking
     duration_ms: AtomicU64,
+    /// what plays: set by the source switch, read by the playback threads
+    source: Mutex<Source>,
+    phone: Option<Bluetooth>,
+}
+
+impl Controls {
+    fn source(&self) -> Source {
+        *self.source.lock().unwrap()
+    }
+
+    /// The phone, while it's the source.
+    fn active_phone(&self) -> Option<&Bluetooth> {
+        self.phone
+            .as_ref()
+            .filter(|_| self.source() == Source::Bluetooth)
+    }
 }
 
 fn seek(player: &Player, pos: Duration) {
@@ -130,23 +208,19 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             .duration_ms
             .store(track.duration.as_millis() as u64, Ordering::Relaxed);
         controls.skip.store(0, Ordering::Relaxed);
-        let _ = ui.upgrade_in_event_loop(move |ui| {
-            ui.set_track_title(track.title.into());
-            ui.set_artist_name(track.artist.into());
-            ui.set_album_name(track.album.into());
-            ui.set_total_time(format_time(duration).into());
-        });
         while !player.empty() {
-            let secs = player.get_pos().as_secs();
-            let progress = if duration > 0 {
-                secs as f32 / duration as f32
-            } else {
-                0.0
-            };
-            let _ = ui.upgrade_in_event_loop(move |ui| {
-                ui.set_current_time(format_time(secs).into());
-                ui.set_progress(progress);
-            });
+            // every time, so switching back from the phone shows the song again
+            if controls.source() == Source::Local {
+                let now = Playing {
+                    title: track.title.clone(),
+                    artist: track.artist.clone(),
+                    album: track.album.clone(),
+                    duration,
+                    position: player.get_pos().as_secs(),
+                    playing: !player.is_paused(),
+                };
+                show(ui, Source::Local, now);
+            }
             // also the most silence between two songs
             thread::sleep(Duration::from_millis(250));
         }
@@ -164,6 +238,44 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             following(current, songs.len(), shuffle, &mut seed)
         };
     }
+}
+
+/// Runs while there's Bluetooth: see [`Bluetooth::poll`]. While the phone is the source, shows what it plays.
+fn show_phone(phone: &Bluetooth, ui: &Weak<AppWindow>, controls: &Controls) {
+    loop {
+        let on = controls.source() == Source::Bluetooth;
+        let playing = phone.poll(on);
+        if on {
+            let now = playing.unwrap_or_else(|| Playing {
+                title: "No phone connected".into(),
+                artist: "Pick one in the library".into(),
+                ..Default::default()
+            });
+            show(ui, Source::Bluetooth, now);
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+}
+
+/// Now-playing info from `source`; dropped if the source was switched meanwhile.
+fn show(ui: &Weak<AppWindow>, source: Source, now: Playing) {
+    let progress = if now.duration > 0 {
+        (now.position as f32 / now.duration as f32).min(1.0)
+    } else {
+        0.0
+    };
+    let _ = ui.upgrade_in_event_loop(move |ui| {
+        if ui.get_source() != <&str>::from(source) {
+            return;
+        }
+        ui.set_track_title(now.title.into());
+        ui.set_artist_name(now.artist.into());
+        ui.set_album_name(now.album.into());
+        ui.set_current_time(format_time(now.position).into());
+        ui.set_total_time(format_time(now.duration).into());
+        ui.set_progress(progress);
+        ui.set_is_playing(now.playing);
+    });
 }
 
 /// Loop and shuffle. They live in the UI, so this reads them on its thread.
@@ -203,13 +315,21 @@ fn following(current: usize, len: usize, shuffle: bool, seed: &mut u32) -> usize
 }
 
 /// Drives the analyzer bars from what's playing. Bars jump up and fall back smoothly, like a real one.
-fn spectrum(ui: &AppWindow, player: Arc<Player>) {
+/// On Bluetooth they come from what the speakers play (`phone`, none without PipeWire).
+fn spectrum(
+    ui: &AppWindow,
+    player: Arc<Player>,
+    mut phone: Option<Spectrum>,
+    controls: Arc<Controls>,
+) {
     let bands = Rc::new(VecModel::from(vec![0.0; music::BANDS]));
     ui.set_spectrum(bands.clone().into());
     let mut spectrum = player.spectrum();
     ui.on_spectrum_tick(move || {
-        // paused, the analyzer still holds the last moment played
-        let now = if player.is_paused() {
+        let now = if controls.source() == Source::Bluetooth {
+            phone.as_mut().map_or([0.0; music::BANDS], Spectrum::bands)
+        } else if player.is_paused() {
+            // paused, the analyzer still holds the last moment played
             [0.0; music::BANDS]
         } else {
             spectrum.bands()

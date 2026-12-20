@@ -4,9 +4,11 @@ use lofty::probe::Probe;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use monitor::Monitor;
 pub use player::Player;
 pub use spectrum::{BANDS, Spectrum};
 
+mod monitor;
 mod player;
 mod spectrum;
 

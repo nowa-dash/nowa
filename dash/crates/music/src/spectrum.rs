@@ -27,6 +27,19 @@ pub(crate) struct Recent {
     rate: u32,
 }
 
+impl Recent {
+    pub(crate) fn push(&mut self, samples: impl IntoIterator<Item = f32>, rate: u32) {
+        self.rate = rate;
+        self.samples.extend(samples);
+        let extra = self.samples.len().saturating_sub(WINDOW);
+        self.samples.drain(..extra);
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.samples.clear();
+    }
+}
+
 pub struct Spectrum {
     recent: Arc<Mutex<Recent>>,
     fft: Arc<dyn RealToComplex<f32>>,
@@ -116,7 +129,7 @@ impl<S: Source> Iterator for Tap<S> {
     fn next(&mut self) -> Option<Sample> {
         let Some(sample) = self.inner.next() else {
             // song over, so the bars don't freeze on its last moment
-            self.recent.lock().unwrap().samples.clear();
+            self.recent.lock().unwrap().clear();
             return None;
         };
         let channels = self.inner.channels().get();
@@ -126,11 +139,11 @@ impl<S: Source> Iterator for Tap<S> {
             self.pending.push(self.sum / channels as f32);
             (self.sum, self.channel) = (0.0, 0);
             if self.pending.len() == BATCH {
-                let mut recent = self.recent.lock().unwrap();
-                recent.rate = self.inner.sample_rate().get();
-                recent.samples.extend(self.pending.drain(..));
-                let extra = recent.samples.len().saturating_sub(WINDOW);
-                recent.samples.drain(..extra);
+                let rate = self.inner.sample_rate().get();
+                self.recent
+                    .lock()
+                    .unwrap()
+                    .push(self.pending.drain(..), rate);
             }
         }
         Some(sample)

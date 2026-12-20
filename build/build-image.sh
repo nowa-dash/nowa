@@ -70,7 +70,7 @@ cp -r rootfs/. "$ROOT/"
 install -Dm755 "$DASH" "$ROOT/usr/local/bin/nowa-dash"
 # driver's user services (PipeWire etc.), started at boot by the user.driver service
 mkdir -p "$ROOT/home/driver/.config/rc/runlevels/default"
-for s in dbus pipewire wireplumber pipewire-pulse mpris-proxy; do
+for s in dbus pipewire wireplumber pipewire-pulse; do
 	ln -s "/etc/user/init.d/$s" "$ROOT/home/driver/.config/rc/runlevels/default/$s"
 done
 ln -s user "$ROOT/etc/init.d/user.driver"

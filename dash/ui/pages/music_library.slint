@@ -1,11 +1,72 @@
-import { DisplayText } from "../custom-components.slint";
+import { Theme, DisplayText } from "../custom-components.slint";
+import { BluetoothDevices, BtState } from "bluetooth.slint";
 
+/// One side of the source switch: lit when it's the source. Only a tap on the other side switches.
+component SourceTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+
+    height: 52px;
+    border-width: 2px;
+    border-color: root.on || touch.pressed ? Theme.lit : Theme.frame;
+    background: root.on ? Theme.lit : transparent;
+
+    Text {
+        text: root.text;
+        font-size: 24px;
+        font-weight: 700;
+        color: root.on ? Theme.glass-solid : Theme.lit;
+    }
+
+    touch := TouchArea {
+        clicked => {
+            if (!root.on) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+/// What plays: the local files or a Bluetooth phone, and the phones.
 export component MusicLibraryPage inherits VerticalLayout {
-    padding: 16px;
-    alignment: start;
+    // "local" or "bluetooth"
+    in property <string> source;
+    callback set-source(string);
 
-    DisplayText {
-        text: "HELLO, WORLD!";
-        font-size: 40px;
+    padding: 16px;
+    spacing: 14px;
+
+    if BtState.available: HorizontalLayout {
+        spacing: 10px;
+
+        SourceTab {
+            text: "LOCAL FILES";
+            on: root.source == "local";
+            clicked => {
+                root.set-source("local");
+            }
+        }
+
+        SourceTab {
+            text: "BLUETOOTH";
+            on: root.source == "bluetooth";
+            clicked => {
+                root.set-source("bluetooth");
+            }
+        }
+    }
+
+    // what's on each source
+    if root.source == "bluetooth": BluetoothDevices { }
+
+    // shortcut: placeholder until the library lists the local files
+    if root.source == "local": VerticalLayout {
+        alignment: start;
+
+        DisplayText {
+            text: "HELLO, WORLD!";
+            font-size: 40px;
+        }
     }
 }

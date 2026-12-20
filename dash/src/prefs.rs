@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use strum::{EnumString, IntoStaticStr};
 
 const PATH: &str = "/storage/dash.toml";
 
-#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq, Clone)]
 #[serde(default)]
 pub struct Prefs {
     /// accent color as "#rrggbb"; none keeps the theme's default
@@ -16,6 +17,19 @@ pub struct Prefs {
     pub looping: bool,
     /// song that was playing, to continue it on the next start
     pub song: Option<PathBuf>,
+    pub source: Source,
+}
+
+/// What plays. Its name, "local" or "bluetooth", is what the prefs file and the UI use.
+#[derive(
+    Serialize, Deserialize, Default, Debug, PartialEq, Clone, Copy, EnumString, IntoStaticStr,
+)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
+pub enum Source {
+    #[default]
+    Local,
+    Bluetooth,
 }
 
 /// Missing file or bad TOML gives the defaults; the next change rewrites it.
@@ -33,6 +47,13 @@ pub fn load() -> Prefs {
 pub fn update(change: impl FnOnce(&mut Prefs)) {
     let mut prefs = load();
     change(&mut prefs);
+
+    // Dont't write if there are no changes
+    let before = load();
+    if prefs == before {
+        return;
+    }
+
     let saved = toml::to_string(&prefs)
         .map_err(std::io::Error::other)
         .and_then(|text| fs::write(PATH, text));
