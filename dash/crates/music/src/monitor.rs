@@ -1,4 +1,4 @@
-//! What the speakers are playing, whatever plays it (a Bluetooth phone), for the analyzer.
+//! What the speakers are playing, whatever plays it (the library, a Bluetooth phone, Android Auto), for the analyzer.
 use crate::spectrum::{Recent, Spectrum};
 use futures::executor::block_on;
 use pulseaudio::protocol::stream::{BufferAttr, StreamFlags};
@@ -8,14 +8,14 @@ use std::sync::{Arc, Mutex};
 
 const RATE: u32 = 48000;
 
-/// Records the default output's monitor while on.
+/// Records the default output's monitor for as long as it lives.
 pub struct Monitor {
-    stream: RecordStream,
+    // records until dropped
+    _stream: RecordStream,
     recent: Arc<Mutex<Recent>>,
 }
 
 impl Monitor {
-    /// Starts off.
     pub fn new() -> Option<Self> {
         let recent = Arc::<Mutex<Recent>>::default();
         let r = recent.clone();
@@ -46,7 +46,6 @@ impl Monitor {
                 ..Default::default()
             },
             flags: StreamFlags {
-                start_corked: true,
                 adjust_latency: true,
                 ..Default::default()
             },
@@ -58,19 +57,10 @@ impl Monitor {
         let stream = block_on(client.create_record_stream(params, sink))
             .map_err(|e| eprintln!("monitor: {e}"))
             .ok()?;
-        Some(Self { stream, recent })
-    }
-
-    pub fn set(&self, on: bool) {
-        let done = if on {
-            block_on(self.stream.uncork())
-        } else {
-            block_on(self.stream.cork())
-        };
-        if let Err(e) = done {
-            eprintln!("monitor: {e}");
-        }
-        self.recent.lock().unwrap().clear();
+        Some(Self {
+            _stream: stream,
+            recent,
+        })
     }
 
     /// Analyzer of what's recorded.

@@ -1,17 +1,12 @@
-//! Spectrum analyzer of what's playing. The player copies the samples it plays into [`Recent`] on the way
-//! out ([`Tap`]), and [`Spectrum::bands`] measures frequency bands over the latest window of them.
+//! Spectrum analyzer of what's playing. The monitor copies what the speakers play into [`Recent`], and
+//! [`Spectrum::bands`] measures frequency bands over the latest window of it.
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
-use rodio::source::SeekError;
-use rodio::{ChannelCount, Sample, SampleRate, Source};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 pub const BANDS: usize = 16;
 const WINDOW: usize = 2048;
-/// Frames copied over at a time, so the audio thread doesn't lock for every sample.
-const BATCH: usize = 256;
 /// Band edges, log spaced like the bars on a real analyzer.
 const LOW_HZ: f32 = 50.0;
 const HIGH_HZ: f32 = 16_000.0;
@@ -20,7 +15,7 @@ const HIGH_HZ: f32 = 16_000.0;
 const FLOOR_DB: f32 = -42.0;
 const CEIL_DB: f32 = -6.0;
 
-/// The latest mono samples played, at most `WINDOW`. Empty when no song is playing.
+/// The latest mono samples played, at most `WINDOW`.
 #[derive(Default)]
 pub(crate) struct Recent {
     samples: VecDeque<f32>,
@@ -33,10 +28,6 @@ impl Recent {
         self.samples.extend(samples);
         let extra = self.samples.len().saturating_sub(WINDOW);
         self.samples.drain(..extra);
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.samples.clear();
     }
 }
 
@@ -100,78 +91,4 @@ fn levels(spectrum: &[Complex<f32>], rate: u32) -> [f32; BANDS] {
 /// Lower edge of band `b` in Hz.
 fn edge(b: usize) -> f32 {
     LOW_HZ * (HIGH_HZ / LOW_HZ).powf(b as f32 / BANDS as f32)
-}
-
-/// Passes a song through to the player unchanged, copying it into [`Recent`] as mono on the way.
-pub(crate) struct Tap<S> {
-    inner: S,
-    recent: Arc<Mutex<Recent>>,
-    pending: Vec<f32>,
-    sum: f32,
-    channel: u16,
-}
-
-impl<S> Tap<S> {
-    pub(crate) fn new(inner: S, recent: Arc<Mutex<Recent>>) -> Self {
-        Self {
-            inner,
-            recent,
-            pending: Vec::with_capacity(BATCH),
-            sum: 0.0,
-            channel: 0,
-        }
-    }
-}
-
-impl<S: Source> Iterator for Tap<S> {
-    type Item = Sample;
-
-    fn next(&mut self) -> Option<Sample> {
-        let Some(sample) = self.inner.next() else {
-            // song over, so the bars don't freeze on its last moment
-            self.recent.lock().unwrap().clear();
-            return None;
-        };
-        let channels = self.inner.channels().get();
-        self.sum += sample;
-        self.channel += 1;
-        if self.channel >= channels {
-            self.pending.push(self.sum / channels as f32);
-            (self.sum, self.channel) = (0.0, 0);
-            if self.pending.len() == BATCH {
-                let rate = self.inner.sample_rate().get();
-                self.recent
-                    .lock()
-                    .unwrap()
-                    .push(self.pending.drain(..), rate);
-            }
-        }
-        Some(sample)
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
-    }
-}
-
-impl<S: Source> Source for Tap<S> {
-    fn current_span_len(&self) -> Option<usize> {
-        self.inner.current_span_len()
-    }
-
-    fn channels(&self) -> ChannelCount {
-        self.inner.channels()
-    }
-
-    fn sample_rate(&self) -> SampleRate {
-        self.inner.sample_rate()
-    }
-
-    fn total_duration(&self) -> Option<Duration> {
-        self.inner.total_duration()
-    }
-
-    fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
-        self.inner.try_seek(pos)
-    }
 }

@@ -3,7 +3,7 @@
 use crate::AppWindow;
 use crate::bluetooth::{Bluetooth, Playing};
 use crate::prefs::{self, Source};
-use music::{Monitor, Player, Spectrum, format_time};
+use music::{Monitor, Player, format_time};
 use slint::{ComponentHandle, Model, VecModel, Weak};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
@@ -26,9 +26,6 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         phone,
         ..Default::default()
     });
-    // the analyzer for the phone, which plays outside this app
-    let monitor = controls.phone.as_ref().and_then(|_| Monitor::new());
-    let phone_spectrum = monitor.as_ref().map(Monitor::spectrum);
 
     let (p, c, w) = (player.clone(), controls.clone(), ui.as_weak());
     ui.on_set_source(move |name| {
@@ -50,9 +47,6 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         *c.source.lock().unwrap() = source;
         ui.set_source(<&str>::from(source).into());
         ui.set_is_playing(false);
-        if let Some(m) = &monitor {
-            m.set(on);
-        }
     });
 
     let (p, c, w) = (player.clone(), controls.clone(), ui.as_weak());
@@ -115,7 +109,7 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         seek(&p, duration.mul_f32(progress.clamp(0.0, 1.0)));
     });
 
-    spectrum(ui, player.clone(), phone_spectrum, controls.clone());
+    spectrum(ui, Monitor::new());
 
     // back on the source of the last run; without BlueZ this run, the library is the only one
     let source = if controls.phone.is_some() {
@@ -314,26 +308,17 @@ fn following(current: usize, len: usize, shuffle: bool, seed: &mut u32) -> usize
     }
 }
 
-/// Drives the analyzer bars from what's playing. Bars jump up and fall back smoothly, like a real one.
-/// On Bluetooth they come from what the speakers play (`phone`, none without PipeWire).
-fn spectrum(
-    ui: &AppWindow,
-    player: Arc<Player>,
-    mut phone: Option<Spectrum>,
-    controls: Arc<Controls>,
-) {
+/// Drives the analyzer bars from what the speakers play, whatever plays it (`monitor`, none without
+/// PipeWire). Bars jump up and fall back smoothly, like a real one.
+fn spectrum(ui: &AppWindow, monitor: Option<Monitor>) {
     let bands = Rc::new(VecModel::from(vec![0.0; music::BANDS]));
     ui.set_spectrum(bands.clone().into());
-    let mut spectrum = player.spectrum();
+    // the monitor goes along with its analyzer: dropping it stops the recording
+    let mut live = monitor.map(|m| (m.spectrum(), m));
     ui.on_spectrum_tick(move || {
-        let now = if controls.source() == Source::Bluetooth {
-            phone.as_mut().map_or([0.0; music::BANDS], Spectrum::bands)
-        } else if player.is_paused() {
-            // paused, the analyzer still holds the last moment played
-            [0.0; music::BANDS]
-        } else {
-            spectrum.bands()
-        };
+        let now = live
+            .as_mut()
+            .map_or([0.0; music::BANDS], |(s, _)| s.bands());
         for (i, target) in now.into_iter().enumerate() {
             let old = bands.row_data(i).unwrap_or_default();
             let level = target.max(old - 0.07);

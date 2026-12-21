@@ -1,16 +1,13 @@
 //! Plays songs through the default audio output.
-use crate::spectrum::{Recent, Spectrum, Tap};
 use rodio::{Decoder, DeviceSinkBuilder};
 use std::fs::File;
 use std::io::BufReader;
 use std::ops::Deref;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
 
-/// rodio's player (play, pause, queue, position, seek, ...) that also feeds a [`Spectrum`].
+/// rodio's player (play, pause, queue, position, seek, ...).
 pub struct Player {
     player: rodio::Player,
-    recent: Arc<Mutex<Recent>>,
 }
 
 impl Player {
@@ -20,7 +17,6 @@ impl Player {
         let sink = Box::leak(Box::new(DeviceSinkBuilder::open_default_sink()?));
         Ok(Self {
             player: rodio::Player::connect_new(sink.mixer()),
-            recent: Default::default(),
         })
     }
 
@@ -35,8 +31,7 @@ impl Player {
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             decoder = decoder.with_hint(ext);
         }
-        self.player
-            .append(Tap::new(decoder.build()?, self.recent.clone()));
+        self.player.append(decoder.build()?);
         Ok(())
     }
 
@@ -47,11 +42,6 @@ impl Player {
         if !self.player.empty() {
             self.player.skip_one();
         }
-    }
-
-    /// Analyzer of what this player is playing.
-    pub fn spectrum(&self) -> Spectrum {
-        Spectrum::new(self.recent.clone())
     }
 }
 
