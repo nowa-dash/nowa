@@ -6,7 +6,7 @@ pub struct Config {
     pub width: u32,
     pub height: u32,
     /// VideoResolution enum: 1=480p 2=720p 3=1080p
-    res: u64,
+    pub res: u64,
     /// UI density the phone renders at.
     pub dpi: u64,
 }
@@ -25,10 +25,6 @@ impl Config {
             res,
             dpi,
         }
-    }
-
-    pub fn res(&self) -> u64 {
-        self.res
     }
 }
 

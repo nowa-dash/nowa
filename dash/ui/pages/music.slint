@@ -1,17 +1,20 @@
 import { Theme, DisplayText, SegText, SoftKey } from "../custom-components.slint";
 
-export component MusicPage inherits VerticalLayout {
-    in-out property <bool> is-playing;
-    in-out property <bool> is-loop-enabled;
-    in-out property <bool> is-shuffle-enabled;
+/// What plays and its controls, kept up by dash/src/music.rs.
+export global MusicState {
+    in property <bool> is-playing;
+    in property <bool> is-loop-enabled;
+    in property <bool> is-shuffle-enabled;
+    // what plays: "local" or "bluetooth", the names of Source in dash/src/prefs.rs
+    in property <string> source: "local";
 
-    in-out property <string> track-title;
-    in-out property <string> artist-name;
-    in-out property <string> album-name;
+    in property <string> track-title: "No music found";
+    in property <string> artist-name: "Download music to /storage/music";
+    in property <string> album-name;
 
-    in-out property <float> progress;
-    in-out property <string> current-time;
-    in-out property <string> total-time;
+    in property <float> progress;
+    in property <string> current-time: "0:00";
+    in property <string> total-time: "0:00";
     in property <[float]> spectrum;
 
     callback play-pause();
@@ -20,7 +23,11 @@ export component MusicPage inherits VerticalLayout {
     callback toggle-loop();
     callback toggle-shuffle();
     callback set-progress(float);
+    callback set-source(string);
+    callback spectrum-tick();
+}
 
+export component MusicPage inherits VerticalLayout {
     private property <int> segments: 14;
     private property <int> dots: 36;
 
@@ -28,12 +35,12 @@ export component MusicPage inherits VerticalLayout {
     spacing: 10px;
 
     DisplayText {
-        text: root.track-title.to-uppercase();
+        text: MusicState.track-title.to-uppercase();
         font-size: 40px;
     }
 
     DisplayText {
-        text: (root.album-name == "" ? root.artist-name : root.artist-name + " - " + root.album-name).to-uppercase();
+        text: (MusicState.album-name == "" ? MusicState.artist-name : MusicState.artist-name + " - " + MusicState.album-name).to-uppercase();
         font-size: 24px;
     }
 
@@ -43,7 +50,7 @@ export component MusicPage inherits VerticalLayout {
         vertical-stretch: 1;
         padding-top: 4px;
 
-        for level in root.spectrum: VerticalLayout {
+        for level in MusicState.spectrum: VerticalLayout {
             spacing: 2px;
 
             for s in root.segments: Rectangle {
@@ -58,13 +65,13 @@ export component MusicPage inherits VerticalLayout {
         spacing: 16px;
 
         SegText {
-            text: root.current-time;
+            text: MusicState.current-time;
             font-size: 30px;
         }
 
         // Dotted position bar: follows the finger while held, seeks on release
         bar := Rectangle {
-            property <float> shown: seek.pressed ? clamp(seek.mouse-x / seek.width, 0, 1) : root.progress;
+            property <float> shown: seek.pressed ? clamp(seek.mouse-x / seek.width, 0, 1) : MusicState.progress;
 
             HorizontalLayout {
                 spacing: 3px;
@@ -80,14 +87,14 @@ export component MusicPage inherits VerticalLayout {
                 // pointer-event instead of clicked, so releasing outside the bar still seeks
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.up) {
-                        root.set-progress(clamp(self.mouse-x / self.width, 0, 1));
+                        MusicState.set-progress(clamp(self.mouse-x / self.width, 0, 1));
                     }
                 }
             }
         }
 
         SegText {
-            text: root.total-time;
+            text: MusicState.total-time;
             font-size: 30px;
         }
     }
@@ -97,40 +104,40 @@ export component MusicPage inherits VerticalLayout {
         spacing: 10px;
 
         SoftKey {
-            icon: root.is-shuffle-enabled ? @image-url("../../assets/icons/shuffle_enabled.svg") : @image-url("../../assets/icons/shuffle_disabled.svg");
-            on: root.is-shuffle-enabled;
+            icon: MusicState.is-shuffle-enabled ? @image-url("../../assets/icons/shuffle_enabled.svg") : @image-url("../../assets/icons/shuffle_disabled.svg");
+            on: MusicState.is-shuffle-enabled;
             clicked => {
-                root.toggle-shuffle();
+                MusicState.toggle-shuffle();
             }
         }
 
         SoftKey {
             icon: @image-url("../../assets/icons/previous.svg");
             clicked => {
-                root.previous-track();
+                MusicState.previous-track();
             }
         }
 
         SoftKey {
             horizontal-stretch: 1.5;
-            icon: root.is-playing ? @image-url("../../assets/icons/pause.svg") : @image-url("../../assets/icons/play.svg");
+            icon: MusicState.is-playing ? @image-url("../../assets/icons/pause.svg") : @image-url("../../assets/icons/play.svg");
             clicked => {
-                root.play-pause();
+                MusicState.play-pause();
             }
         }
 
         SoftKey {
             icon: @image-url("../../assets/icons/next.svg");
             clicked => {
-                root.next-track();
+                MusicState.next-track();
             }
         }
 
         SoftKey {
-            icon: root.is-loop-enabled ? @image-url("../../assets/icons/loop_enabled.svg") : @image-url("../../assets/icons/loop_disabled.svg");
-            on: root.is-loop-enabled;
+            icon: MusicState.is-loop-enabled ? @image-url("../../assets/icons/loop_enabled.svg") : @image-url("../../assets/icons/loop_disabled.svg");
+            on: MusicState.is-loop-enabled;
             clicked => {
-                root.toggle-loop();
+                MusicState.toggle-loop();
             }
         }
     }

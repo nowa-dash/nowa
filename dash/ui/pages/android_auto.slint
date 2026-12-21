@@ -20,27 +20,21 @@ export component AndroidAutoPage inherits Rectangle {
         pointer-event(details) => {
             let rx = self.mouse-x - self.ox;
             let ry = self.mouse-y - self.oy;
+            // in video pixels
+            let x = (rx / 1px) * root.video-width / max(1, self.img-w / 1px);
+            let y = (ry / 1px) * root.video-height / max(1, self.img-h / 1px);
 
             if rx >= 0phx && rx < self.img-w && ry >= 0phx && ry < self.img-h {
                 if (details.kind == PointerEventKind.down) {
                     root.pressed = true;
-                    root.handle-touch(
-                        (rx / 1px) * root.video-width / max(1, self.img-w / 1px),
-                        (ry / 1px) * root.video-height / max(1, self.img-h / 1px),
-                        0);
+                    root.handle-touch(x, y, 0);
                 } else if (details.kind == PointerEventKind.move) {
                     if (root.pressed) {
-                        root.handle-touch(
-                            (rx / 1px) * root.video-width / max(1, self.img-w / 1px),
-                            (ry / 1px) * root.video-height / max(1, self.img-h / 1px),
-                            2);
+                        root.handle-touch(x, y, 2);
                     }
                 } else if (details.kind == PointerEventKind.up) {
                     root.pressed = false;
-                    root.handle-touch(
-                        (rx / 1px) * root.video-width / max(1, self.img-w / 1px),
-                        (ry / 1px) * root.video-height / max(1, self.img-h / 1px),
-                        1);
+                    root.handle-touch(x, y, 1);
                 }
             } else if (details.kind == PointerEventKind.up || details.kind == PointerEventKind.cancel) {
                 root.pressed = false;

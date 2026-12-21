@@ -1,22 +1,22 @@
-import { VerticalBox } from "std-widgets.slint";
 import {
     Theme,
     Button,
     SettingToggle,
 } from "../custom-components.slint";
 
-export component SettingsPage inherits VerticalLayout {
-    in-out property <bool> dark-mode: true;
-    in-out property <string> app-version: "Unknown";
-    callback shutdown();
-    callback reboot();
-    callback toggle-dark-mode();
-    callback pick-color(color);
+/// The settings' state, kept up by dash/src/settings.rs.
+export global SettingsState {
+    in property <string> app-version: "Unknown";
     in property <bool> is-pi;
     in property <bool> dac-enabled;
     in property <bool> reboot-needed;
+    callback shutdown();
+    callback reboot();
+    callback pick-color(color);
     callback toggle-dac();
+}
 
+export component SettingsPage inherits VerticalLayout {
     // power actions need a second tap, so a bump in the road can't shut the car's radio down
     private property <string> armed;
 
@@ -43,9 +43,9 @@ export component SettingsPage inherits VerticalLayout {
 
             SettingToggle {
                 label: "NIGHT";
-                checked: root.dark-mode;
+                checked: Theme.dark;
                 clicked => {
-                    root.toggle-dark-mode();
+                    Theme.dark = !Theme.dark;
                 }
             }
 
@@ -73,17 +73,17 @@ export component SettingsPage inherits VerticalLayout {
 
                     TouchArea {
                         clicked => {
-                            root.pick-color(color);
+                            SettingsState.pick-color(color);
                         }
                     }
                 }
             }
 
-            if root.is-pi: SettingToggle {
+            if SettingsState.is-pi: SettingToggle {
                 label: "DAC HAT";
-                checked: root.dac-enabled;
+                checked: SettingsState.dac-enabled;
                 clicked => {
-                    root.toggle-dac();
+                    SettingsState.toggle-dac();
                 }
             }
 
@@ -91,7 +91,7 @@ export component SettingsPage inherits VerticalLayout {
                 text: root.armed == "off" ? "PUSH AGAIN" : "SHUTDOWN";
                 clicked => {
                     if (root.armed == "off") {
-                        root.shutdown();
+                        SettingsState.shutdown();
                     }
                     root.armed = "off";
                 }
@@ -101,7 +101,7 @@ export component SettingsPage inherits VerticalLayout {
                 text: root.armed == "reboot" ? "PUSH AGAIN" : "REBOOT";
                 clicked => {
                     if (root.armed == "reboot") {
-                        root.reboot();
+                        SettingsState.reboot();
                     }
                     root.armed = "reboot";
                 }
@@ -110,7 +110,7 @@ export component SettingsPage inherits VerticalLayout {
             Rectangle { }
 
             Text {
-                text: (root.reboot-needed ? "REBOOT TO APPLY" : "VERSION " + root.app-version).to-uppercase();
+                text: (SettingsState.reboot-needed ? "REBOOT TO APPLY" : "VERSION " + SettingsState.app-version).to-uppercase();
                 font-size: 20px;
                 font-weight: 700;
                 color: Theme.lit;

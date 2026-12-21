@@ -1,13 +1,12 @@
 //! Connects the music crate to the music page: playback controls and now-playing info, from the library
 //! or a Bluetooth phone.
-use crate::AppWindow;
 use crate::bluetooth::{Bluetooth, Playing};
 use crate::prefs::{self, Source};
+use crate::{AppWindow, MusicState};
 use music::{Monitor, Player, format_time};
 use slint::{ComponentHandle, Model, VecModel, Weak};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -15,8 +14,9 @@ use std::time::Duration;
 /// `phone` is none without Bluetooth, and then the library is the only source.
 pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
     let saved = prefs::load();
-    ui.set_is_loop_enabled(saved.looping);
-    ui.set_is_shuffle_enabled(saved.shuffle);
+    let state = ui.global::<MusicState>();
+    state.set_is_loop_enabled(saved.looping);
+    state.set_is_shuffle_enabled(saved.shuffle);
     let player = match Player::new() {
         Ok(p) => Arc::new(p),
         Err(e) => return eprintln!("music: no audio output: {e}"),
@@ -24,16 +24,19 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
     player.pause();
     let controls = Arc::new(Controls {
         phone,
+        looping: saved.looping.into(),
+        shuffle: saved.shuffle.into(),
         ..Default::default()
     });
 
     let (p, c, w) = (player.clone(), controls.clone(), ui.as_weak());
-    ui.on_set_source(move |name| {
+    state.on_set_source(move |name| {
         let Ok(source) = name.parse::<Source>() else {
             return eprintln!("music: no source {name}");
         };
-        let ui = w.unwrap();
         let on = source == Source::Bluetooth;
+        let ui = w.unwrap();
+        let state = ui.global::<MusicState>();
         // one source plays at a time: the library pauses; on the library, the poll blocks the phones and
         // pairing stops, so no new one gets in either
         p.pause();
@@ -45,15 +48,15 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
             prefs::update(|p| p.source = source);
         }
         *c.source.lock().unwrap() = source;
-        ui.set_source(<&str>::from(source).into());
-        ui.set_is_playing(false);
+        state.set_source(name);
+        state.set_is_playing(false);
     });
 
     let (p, c, w) = (player.clone(), controls.clone(), ui.as_weak());
-    ui.on_play_pause(move || {
+    state.on_play_pause(move || {
         if let Some(b) = c.active_phone() {
             // the phone's status comes back through the poll
-            let playing = w.unwrap().get_is_playing();
+            let playing = w.unwrap().global::<MusicState>().get_is_playing();
             return b.press(if playing { "Pause" } else { "Play" });
         }
         let playing = p.is_paused();
@@ -62,24 +65,22 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         } else {
             p.pause();
         }
-        w.unwrap().set_is_playing(playing);
+        w.unwrap().global::<MusicState>().set_is_playing(playing);
     });
-    let w = ui.as_weak();
-    ui.on_toggle_loop(move || {
-        let ui = w.unwrap();
-        let on = !ui.get_is_loop_enabled();
-        ui.set_is_loop_enabled(on);
+    let (c, w) = (controls.clone(), ui.as_weak());
+    state.on_toggle_loop(move || {
+        let on = !c.looping.fetch_xor(true, Ordering::Relaxed);
+        w.unwrap().global::<MusicState>().set_is_loop_enabled(on);
         prefs::update(|p| p.looping = on);
     });
-    let w = ui.as_weak();
-    ui.on_toggle_shuffle(move || {
-        let ui = w.unwrap();
-        let on = !ui.get_is_shuffle_enabled();
-        ui.set_is_shuffle_enabled(on);
+    let (c, w) = (controls.clone(), ui.as_weak());
+    state.on_toggle_shuffle(move || {
+        let on = !c.shuffle.fetch_xor(true, Ordering::Relaxed);
+        w.unwrap().global::<MusicState>().set_is_shuffle_enabled(on);
         prefs::update(|p| p.shuffle = on);
     });
     let (p, c) = (player.clone(), controls.clone());
-    ui.on_next_track(move || {
+    state.on_next_track(move || {
         if let Some(b) = c.active_phone() {
             return b.press("Next");
         }
@@ -87,7 +88,7 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         p.skip_one();
     });
     let (p, c) = (player.clone(), controls.clone());
-    ui.on_previous_track(move || {
+    state.on_previous_track(move || {
         if let Some(b) = c.active_phone() {
             return b.press("Previous");
         }
@@ -100,7 +101,7 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         }
     });
     let (p, c) = (player.clone(), controls.clone());
-    ui.on_set_progress(move |progress| {
+    state.on_set_progress(move |progress| {
         // shortcut: BlueZ can't seek the phone (AVRCP only fast-forwards), so the bar does nothing on Bluetooth
         if c.active_phone().is_some() {
             return;
@@ -117,7 +118,7 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
     } else {
         Source::Local
     };
-    ui.invoke_set_source(<&str>::from(source).into());
+    state.invoke_set_source(<&str>::from(source).into());
 
     if let Some(phone) = controls.phone.clone() {
         let (c, w) = (controls.clone(), ui.as_weak());
@@ -139,6 +140,9 @@ struct Controls {
     duration_ms: AtomicU64,
     /// what plays: set by the source switch, read by the playback threads
     source: Mutex<Source>,
+    /// the loop and shuffle toggles, for the playback thread
+    looping: AtomicBool,
+    shuffle: AtomicBool,
     phone: Option<Bluetooth>,
 }
 
@@ -189,7 +193,12 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
         let Some(track) = loaded else {
             // songs that fail to load just move on
             failed += 1;
-            next = following(current, songs.len(), toggles(ui).1, &mut seed);
+            next = following(
+                current,
+                songs.len(),
+                controls.shuffle.load(Ordering::Relaxed),
+                &mut seed,
+            );
             continue;
         };
         failed = 0;
@@ -225,11 +234,15 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             continue;
         }
         history.push(current);
-        let (looping, shuffle) = toggles(ui);
-        next = if skip != NEXT && looping {
+        next = if skip != NEXT && controls.looping.load(Ordering::Relaxed) {
             current
         } else {
-            following(current, songs.len(), shuffle, &mut seed)
+            following(
+                current,
+                songs.len(),
+                controls.shuffle.load(Ordering::Relaxed),
+                &mut seed,
+            )
         };
     }
 }
@@ -259,26 +272,18 @@ fn show(ui: &Weak<AppWindow>, source: Source, now: Playing) {
         0.0
     };
     let _ = ui.upgrade_in_event_loop(move |ui| {
-        if ui.get_source() != <&str>::from(source) {
+        let state = ui.global::<MusicState>();
+        if state.get_source() != <&str>::from(source) {
             return;
         }
-        ui.set_track_title(now.title.into());
-        ui.set_artist_name(now.artist.into());
-        ui.set_album_name(now.album.into());
-        ui.set_current_time(format_time(now.position).into());
-        ui.set_total_time(format_time(now.duration).into());
-        ui.set_progress(progress);
-        ui.set_is_playing(now.playing);
+        state.set_track_title(now.title.into());
+        state.set_artist_name(now.artist.into());
+        state.set_album_name(now.album.into());
+        state.set_current_time(format_time(now.position).into());
+        state.set_total_time(format_time(now.duration).into());
+        state.set_progress(progress);
+        state.set_is_playing(now.playing);
     });
-}
-
-/// Loop and shuffle. They live in the UI, so this reads them on its thread.
-fn toggles(ui: &Weak<AppWindow>) -> (bool, bool) {
-    let (tx, rx) = mpsc::channel();
-    let _ = ui.upgrade_in_event_loop(move |ui| {
-        let _ = tx.send((ui.get_is_loop_enabled(), ui.get_is_shuffle_enabled()));
-    });
-    rx.recv().unwrap_or_default()
 }
 
 /// The song after `current`. Shuffled, every song comes up once before `seed` changes to a new order.
@@ -311,11 +316,12 @@ fn following(current: usize, len: usize, shuffle: bool, seed: &mut u32) -> usize
 /// Drives the analyzer bars from what the speakers play, whatever plays it (`monitor`, none without
 /// PipeWire). Bars jump up and fall back smoothly, like a real one.
 fn spectrum(ui: &AppWindow, monitor: Option<Monitor>) {
+    let state = ui.global::<MusicState>();
     let bands = Rc::new(VecModel::from(vec![0.0; music::BANDS]));
-    ui.set_spectrum(bands.clone().into());
+    state.set_spectrum(bands.clone().into());
     // the monitor goes along with its analyzer: dropping it stops the recording
     let mut live = monitor.map(|m| (m.spectrum(), m));
-    ui.on_spectrum_tick(move || {
+    state.on_spectrum_tick(move || {
         let now = live
             .as_mut()
             .map_or([0.0; music::BANDS], |(s, _)| s.bands());

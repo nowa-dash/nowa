@@ -45,11 +45,11 @@ pub fn load() -> Prefs {
 }
 
 pub fn update(change: impl FnOnce(&mut Prefs)) {
-    let mut prefs = load();
+    let before = load();
+    let mut prefs = before.clone();
     change(&mut prefs);
 
     // Dont't write if there are no changes
-    let before = load();
     if prefs == before {
         return;
     }

@@ -12,7 +12,7 @@ pub fn send(c: &Conn) {
     // sensors: driving status + night mode (phone requires these)
     let sensors = pb().m(1, pb().u(1, 13)).m(1, pb().u(1, 10));
     let video_cfg = pb()
-        .u(1, cfg.res())
+        .u(1, cfg.res)
         .u(2, 1 /* 30fps */)
         .u(3, 0)
         .u(4, 0)
