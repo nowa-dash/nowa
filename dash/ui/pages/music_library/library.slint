@@ -1,0 +1,42 @@
+import { OutlinedButton } from "../../custom-components.slint";
+import { BluetoothDevices, BtState } from "bluetooth.slint";
+import { LocalFiles } from "local.slint";
+import { MusicState } from "../music.slint";
+
+/// What plays: the local files or a Bluetooth phone, and the phones.
+export component MusicLibraryPage inherits VerticalLayout {
+    // something was picked to play
+    callback played;
+
+    padding: 16px;
+    spacing: 14px;
+
+    if BtState.available: HorizontalLayout {
+        spacing: 10px;
+
+        OutlinedButton {
+            text: "LOCAL FILES";
+            on: MusicState.source == "local";
+            clicked => {
+                MusicState.set-source("local");
+            }
+        }
+
+        OutlinedButton {
+            text: "BLUETOOTH";
+            on: MusicState.source == "bluetooth";
+            clicked => {
+                MusicState.set-source("bluetooth");
+            }
+        }
+    }
+
+    // what's on each source
+    if MusicState.source == "bluetooth": BluetoothDevices { }
+
+    if MusicState.source == "local": LocalFiles {
+        played => {
+            root.played();
+        }
+    }
+}

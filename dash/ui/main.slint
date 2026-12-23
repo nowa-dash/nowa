@@ -1,8 +1,9 @@
 import { MusicPage, MusicState } from "./pages/music.slint";
-import { MusicLibraryPage } from "./pages/music_library.slint";
+import { MusicLibraryPage } from "./pages/music_library/library.slint";
 import { AndroidAutoPage } from "./pages/android_auto.slint";
 import { SettingsPage } from "./pages/settings.slint";
-export { BtState } from "./pages/bluetooth.slint";
+export { BtState } from "./pages/music_library/bluetooth.slint";
+export { LibraryState } from "./pages/music_library/local.slint";
 export { MusicState } from "./pages/music.slint";
 export { SettingsState } from "./pages/settings.slint";
 import { Theme, ImageButton, Panel } from "./custom-components.slint";
@@ -105,7 +106,11 @@ export component AppWindow inherits Window {
 
         Panel {
             if root.current-page == "music": MusicPage { }
-            if root.current-page == "music_library": MusicLibraryPage { }
+            if root.current-page == "music_library": MusicLibraryPage {
+                played => {
+                    root.current-page = "music";
+                }
+            }
             if root.current-page == "settings": SettingsPage { }
         }
     }

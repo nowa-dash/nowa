@@ -1,4 +1,5 @@
 //! Local music: finds songs on disk, reads their tags, plays them.
+use lofty::config::{ParseOptions, ParsingMode};
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use std::path::{Path, PathBuf};
@@ -24,28 +25,32 @@ pub struct Track {
 
 /// Songs laid out as `root/artist/album/song`. Unreadable folders are skipped.
 pub fn scan(root: impl AsRef<Path>) -> Vec<PathBuf> {
-    let dirs = |p: &Path| -> Vec<PathBuf> {
-        let mut v: Vec<_> = std::fs::read_dir(p)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .collect();
-        v.sort();
-        v
-    };
     let mut songs = Vec::new();
-    for artist in dirs(root.as_ref()) {
-        for album in dirs(&artist) {
-            songs.extend(dirs(&album));
+    for artist in list(root.as_ref()) {
+        for album in list(&artist) {
+            songs.extend(list(&album));
         }
     }
     songs
 }
 
+/// What's in a folder, sorted; nothing when it can't be read.
+pub fn list(folder: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<_> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    v.sort();
+    v
+}
+
 /// Tags and length of a song; missing tags read as "None".
 pub fn track(path: &Path) -> Option<Track> {
-    let file = Probe::open(path).ok()?.read().ok()?;
+    // relaxed: some files have a broken tag frame, and strict parsing then fails the whole song
+    let options = ParseOptions::new().parsing_mode(ParsingMode::Relaxed);
+    let file = Probe::open(path).ok()?.options(options).read().ok()?;
     let tag = file.primary_tag().or_else(|| file.first_tag());
     let get = |f: fn(&lofty::tag::Tag) -> Option<std::borrow::Cow<'_, str>>| {
         tag.and_then(f)

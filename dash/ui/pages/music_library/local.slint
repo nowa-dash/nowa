@@ -1,0 +1,113 @@
+import { Theme, DisplayText, OutlinedButton } from "../../custom-components.slint";
+
+/// The local files' side of the library, kept up by dash/src/music.rs.
+export global LibraryState {
+    // the folder open: no artist is the list of artists, no album an artist's albums
+    in-out property <string> artist;
+    in-out property <string> album;
+    // names in a folder; songs without their file extension
+    pure callback list(string, string) -> [string];
+    // plays a folder; with a song's place in it, its album from that song on
+    callback play(string, string, int);
+}
+
+/// The local files as folders: artists, their albums, their songs. The library's local side.
+export component LocalFiles inherits VerticalLayout {
+    // something was picked to play
+    callback played;
+
+    property <[string]> names: LibraryState.list(LibraryState.artist, LibraryState.album);
+    // 0: the artists, 1: an artist's albums, 2: an album's songs
+    property <int> depth: LibraryState.artist == "" ? 0 : LibraryState.album == "" ? 1 : 2;
+
+    spacing: 10px;
+
+    HorizontalLayout {
+        spacing: 10px;
+
+        if depth > 0: OutlinedButton {
+            width: 140px;
+            text: "BACK";
+            clicked => {
+                if (depth == 2) {
+                    LibraryState.album = "";
+                } else {
+                    LibraryState.artist = "";
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            DisplayText {
+                text: ["Artists", LibraryState.artist, LibraryState.album][depth].to-uppercase();
+                font-size: 28px;
+            }
+        }
+
+        if names.length > 0: OutlinedButton {
+            width: 180px;
+            text: "PLAY ALL";
+            clicked => {
+                LibraryState.play(LibraryState.artist, LibraryState.album, -1);
+                root.played();
+            }
+        }
+    }
+
+    Rectangle {
+        height: 2px;
+        background: Theme.frame;
+    }
+
+    if names.length == 0: DisplayText {
+        text: "NO MUSIC IN /STORAGE/MUSIC";
+        font-size: 24px;
+        opacity: 0.6;
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+
+        VerticalLayout {
+            alignment: start;
+
+            // tall rows, to hit while driving
+            for name[i] in names: Rectangle {
+                height: 64px;
+                background: row.pressed ? Theme.ghost : transparent;
+
+                VerticalLayout {
+                    alignment: center;
+                    padding-left: 8px;
+                    padding-right: 8px;
+
+                    DisplayText {
+                        text: name.to-uppercase();
+                        font-size: 28px;
+                    }
+                }
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.frame;
+                }
+
+                row := TouchArea {
+                    clicked => {
+                        if (depth == 0) {
+                            LibraryState.artist = name;
+                        } else if (depth == 1) {
+                            LibraryState.album = name;
+                        } else {
+                            LibraryState.play(LibraryState.artist, LibraryState.album, i);
+                            root.played();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -112,9 +112,7 @@ export component ToggleSwitch inherits Rectangle {
         background: root.checked ? Theme.glass-solid : Theme.frame;
         x: root.checked ? parent.width - self.width - 4px : 4px;
         y: 4px;
-        animate x {
-            duration: 120ms;
-        }
+        animate x { duration: 120ms; }
     }
 
     touch := TouchArea { }
@@ -181,7 +179,7 @@ export component Panel inherits Rectangle {
 }
 
 /// Touch key drawn on the display glass: a thin segment outline that lights up solid while pressed.
-export component SoftKey inherits Rectangle {
+export component OutlinedImageButton inherits Rectangle {
     in property <image> icon;
     // off: icon at half brightness, for toggles that are off
     in property <bool> on: true;
@@ -201,6 +199,33 @@ export component SoftKey inherits Rectangle {
     }
 
     touch := TouchArea { }
+}
+
+/// An outlined text key
+export component OutlinedButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+
+    height: 52px;
+    border-width: 2px;
+    border-color: root.on || touch.pressed ? Theme.lit : Theme.frame;
+    background: root.on || touch.pressed ? Theme.lit : transparent;
+
+    Text {
+        text: root.text;
+        font-size: 24px;
+        font-weight: 700;
+        color: root.on || touch.pressed ? Theme.glass-solid : Theme.lit;
+    }
+
+    touch := TouchArea {
+        clicked => {
+            if (!root.on) {
+                root.clicked();
+            }
+        }
+    }
 }
 
 /// Loading spinner

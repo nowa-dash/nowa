@@ -1,4 +1,4 @@
-import { Theme, DisplayText, SegText, SoftKey } from "../custom-components.slint";
+import { Theme, DisplayText, SegText, OutlinedImageButton } from "../custom-components.slint";
 
 /// What plays and its controls, kept up by dash/src/music.rs.
 export global MusicState {
@@ -103,7 +103,7 @@ export component MusicPage inherits VerticalLayout {
         height: 64px;
         spacing: 10px;
 
-        SoftKey {
+        OutlinedImageButton {
             icon: MusicState.is-shuffle-enabled ? @image-url("../../assets/icons/shuffle_enabled.svg") : @image-url("../../assets/icons/shuffle_disabled.svg");
             on: MusicState.is-shuffle-enabled;
             clicked => {
@@ -111,14 +111,14 @@ export component MusicPage inherits VerticalLayout {
             }
         }
 
-        SoftKey {
+        OutlinedImageButton {
             icon: @image-url("../../assets/icons/previous.svg");
             clicked => {
                 MusicState.previous-track();
             }
         }
 
-        SoftKey {
+        OutlinedImageButton {
             horizontal-stretch: 1.5;
             icon: MusicState.is-playing ? @image-url("../../assets/icons/pause.svg") : @image-url("../../assets/icons/play.svg");
             clicked => {
@@ -126,14 +126,14 @@ export component MusicPage inherits VerticalLayout {
             }
         }
 
-        SoftKey {
+        OutlinedImageButton {
             icon: @image-url("../../assets/icons/next.svg");
             clicked => {
                 MusicState.next-track();
             }
         }
 
-        SoftKey {
+        OutlinedImageButton {
             icon: MusicState.is-loop-enabled ? @image-url("../../assets/icons/loop_enabled.svg") : @image-url("../../assets/icons/loop_disabled.svg");
             on: MusicState.is-loop-enabled;
             clicked => {

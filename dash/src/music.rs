@@ -2,9 +2,10 @@
 //! or a Bluetooth phone.
 use crate::bluetooth::{Bluetooth, Playing};
 use crate::prefs::{self, Source};
-use crate::{AppWindow, MusicState};
+use crate::{AppWindow, LibraryState, MusicState};
 use music::{Monitor, Player, format_time};
-use slint::{ComponentHandle, Model, VecModel, Weak};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -110,6 +111,32 @@ pub fn start(ui: &AppWindow, phone: Option<Bluetooth>) {
         seek(&p, duration.mul_f32(progress.clamp(0.0, 1.0)));
     });
 
+    let library = ui.global::<LibraryState>();
+    library.on_list(|artist, album| {
+        let songs = album != "";
+        let names: Vec<SharedString> = music::list(&folder(&artist, &album))
+            .iter()
+            .filter_map(|p| if songs { p.file_stem() } else { p.file_name() })
+            .map(|n| n.to_string_lossy().as_ref().into())
+            .collect();
+        ModelRc::new(VecModel::from(names))
+    });
+    let (p, c) = (player.clone(), controls.clone());
+    library.on_play(move |artist, album, song| {
+        let folder = folder(&artist, &album);
+        let song = usize::try_from(song)
+            .ok()
+            .and_then(|i| music::list(&folder).into_iter().nth(i));
+        // the playback loop starts over from the prefs, like at startup; a new shuffled order every pick
+        prefs::update(|p| {
+            p.folder = Some(folder);
+            p.song = song;
+            p.shuffle_seed = fastrand::u32(..);
+        });
+        c.pick.store(true, Ordering::Relaxed);
+        p.play();
+    });
+
     spectrum(ui, Monitor::new());
 
     // back on the source of the last run; without BlueZ this run, the library is the only one
@@ -144,6 +171,8 @@ struct Controls {
     looping: AtomicBool,
     shuffle: AtomicBool,
     phone: Option<Bluetooth>,
+    /// something was picked in the library: the playback loop starts over from the prefs
+    pick: AtomicBool,
 }
 
 impl Controls {
@@ -168,21 +197,33 @@ fn seek(player: &Player, pos: Duration) {
     }
 }
 
-/// Plays the library in order, over and over, keeping the now-playing info up to date. When a song ends, loop
-/// plays it again and shuffle follows the shuffled order; next and previous skip loop.
+/// Plays the library, starting over from the prefs at every pick on the library page.
 fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
-    let songs = music::scan(music::LIBRARY);
+    loop {
+        play_saved(player, ui, controls);
+        // nothing plays, or a pick ended it: wait for one
+        while !controls.pick.swap(false, Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(250));
+        }
+    }
+}
+
+/// Plays the folder in the prefs from its song on, over and over, keeping the now-playing info up to date.
+/// When a song ends, loop plays it again and shuffle follows the shuffled order; next and previous skip loop.
+/// Returns at a pick, or when nothing plays.
+fn play_saved(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
+    let saved = prefs::load();
+    let songs = songs_in(saved.folder.as_deref());
     // songs played before this one, for previous
     let mut history = Vec::new();
-    // start with the song the last run was on; a song that's gone starts the library over
-    let saved = prefs::load();
     let mut seed = saved.shuffle_seed;
+    // a song that's gone starts the folder over
     let mut next = songs
         .iter()
         .position(|p| Some(p) == saved.song.as_ref())
         .unwrap_or(0);
-    // songs in a row that failed to load; all of them failing ends playback instead of spinning.
-    // Twice the library, because a reshuffle can bring up the same bad files again
+    // songs in a row that failed to load; all of them failing stops playback instead of spinning.
+    // Twice the songs, because a reshuffle can bring up the same bad files again
     let mut failed = 0;
     while let Some(path) = songs.get(next).cloned()
         && failed < 2 * songs.len()
@@ -212,6 +253,10 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             .store(track.duration.as_millis() as u64, Ordering::Relaxed);
         controls.skip.store(0, Ordering::Relaxed);
         while !player.empty() {
+            if controls.pick.load(Ordering::Relaxed) {
+                player.skip_one();
+                return;
+            }
             // every time, so switching back from the phone shows the song again
             if controls.source() == Source::Local {
                 let now = Playing {
@@ -245,6 +290,24 @@ fn play_library(player: &Player, ui: &Weak<AppWindow>, controls: &Controls) {
             )
         };
     }
+}
+
+/// The library folder of an artist, or of one of its albums; no artist is the whole library.
+fn folder(artist: &str, album: &str) -> PathBuf {
+    Path::new(music::LIBRARY).join(artist).join(album)
+}
+
+/// The library's songs in `folder`, scanned now so music added since shows up; the whole library when
+/// it's none or has none.
+fn songs_in(folder: Option<&Path>) -> Vec<PathBuf> {
+    let all = music::scan(music::LIBRARY);
+    let Some(folder) = folder else { return all };
+    let picked: Vec<_> = all
+        .iter()
+        .filter(|s| s.starts_with(folder))
+        .cloned()
+        .collect();
+    if picked.is_empty() { all } else { picked }
 }
 
 /// Runs while there's Bluetooth: see [`Bluetooth::poll`]. While the phone is the source, shows what it plays.

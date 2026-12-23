@@ -15,8 +15,10 @@ pub struct Prefs {
     pub shuffle_seed: u32,
     #[serde(rename = "loop")]
     pub looping: bool,
-    /// song that was playing, to continue it on the next start
+    /// song to start from: the one that was playing, or the one picked in the library
     pub song: Option<PathBuf>,
+    /// library folder picked to play (an artist or album); none plays the whole library
+    pub folder: Option<PathBuf>,
     pub source: Source,
 }
 
