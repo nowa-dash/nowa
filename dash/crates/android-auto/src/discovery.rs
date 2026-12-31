@@ -39,8 +39,9 @@ pub fn send(c: &Conn) {
         );
     }
     let r = r
-        .str(2, "nowa")
-        .str(3, "Universal")
+        // Pose as Google's Desktop Head Unit, Android Auto then skips its Play ownership check, so sideloaded nav apps (Vela Maps) are listed
+        .str(2, "Google")
+        .str(3, "Desktop Head Unit")
         .str(4, "2026")
         .str(5, "0001")
         .u(6, 1);
